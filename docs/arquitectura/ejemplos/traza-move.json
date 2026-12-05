@@ -1,0 +1,315 @@
+{
+  "contractVersion": "0.1",
+  "traceId": "trace:manual-move",
+  "clientRevision": 1,
+  "source": "fn main() {\n    let s1 = String::from(\"hola\");\n    let s2 = s1;\n}\n",
+  "sourceSha256": "65b5a514025d04b7ec11893daad4487123cddb8b178f9bcfd2155e0539c3ad10",
+  "executionKind": "didactic",
+  "grammarRevision": "PENDING_IMPORT",
+  "backendParserRevision": "PENDING_PARSER_DECISION",
+  "modelVersion": "design-fixture-only",
+  "compiler": {
+    "version": "rustc 1.98.1",
+    "edition": "2021",
+    "status": "accepted"
+  },
+  "diagnostics": [
+    {
+      "origin": "rustc",
+      "severity": "warning",
+      "code": "unused_variables",
+      "message": "unused variable: `s2`",
+      "explanation": null,
+      "span": {
+        "start": 55,
+        "end": 57
+      },
+      "related": [
+        {
+          "message": "`#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+          "span": null
+        },
+        {
+          "message": "if this is intentional, prefix it with an underscore",
+          "span": {
+            "start": 55,
+            "end": 57
+          }
+        }
+      ]
+    }
+  ],
+  "snapshots": [
+    {
+      "index": 0,
+      "span": null,
+      "events": [
+        {
+          "kind": "start",
+          "message": "Comienza main."
+        },
+        {
+          "kind": "scope_enter",
+          "scopeId": "scope:main",
+          "message": "Entra al ámbito de main."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [],
+      "heap": [],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 1,
+      "span": {
+        "start": 16,
+        "end": 46
+      },
+      "events": [
+        {
+          "kind": "declare",
+          "bindingId": "binding:s1",
+          "message": "s1 posee un String cuyo contenido es hola."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:s1",
+          "name": "s1",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "string",
+            "allocationId": "heap:1"
+          }
+        }
+      ],
+      "heap": [
+        {
+          "id": "heap:1",
+          "kind": "string",
+          "state": "allocated",
+          "ownerBindingId": "binding:s1",
+          "content": "hola"
+        }
+      ],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 2,
+      "span": {
+        "start": 51,
+        "end": 63
+      },
+      "events": [
+        {
+          "kind": "move",
+          "fromBindingId": "binding:s1",
+          "toBindingId": "binding:s2",
+          "message": "La propiedad pasa de s1 a s2; el recurso heap:1 se conserva."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:s1",
+          "name": "s1",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "moved",
+          "value": null
+        },
+        {
+          "id": "binding:s2",
+          "name": "s2",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "string",
+            "allocationId": "heap:1"
+          }
+        }
+      ],
+      "heap": [
+        {
+          "id": "heap:1",
+          "kind": "string",
+          "state": "allocated",
+          "ownerBindingId": "binding:s2",
+          "content": "hola"
+        }
+      ],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 3,
+      "span": {
+        "start": 64,
+        "end": 65
+      },
+      "events": [
+        {
+          "kind": "drop",
+          "bindingId": "binding:s2",
+          "message": "Al terminar el ámbito se destruye el valor de s2."
+        },
+        {
+          "kind": "free",
+          "allocationId": "heap:1",
+          "message": "Se libera el recurso heap:1, una sola vez."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:s1",
+          "name": "s1",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "moved",
+          "value": null
+        },
+        {
+          "id": "binding:s2",
+          "name": "s2",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "dropped",
+          "value": null
+        }
+      ],
+      "heap": [
+        {
+          "id": "heap:1",
+          "kind": "string",
+          "state": "freed",
+          "ownerBindingId": null,
+          "content": null
+        }
+      ],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 4,
+      "span": {
+        "start": 64,
+        "end": 65
+      },
+      "events": [
+        {
+          "kind": "scope_exit",
+          "scopeId": "scope:main",
+          "message": "Termina el ámbito de main; s1 ya no poseía el recurso."
+        },
+        {
+          "kind": "end",
+          "message": "El programa termina."
+        }
+      ],
+      "frames": [],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": false
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:s1",
+          "name": "s1",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "moved",
+          "value": null
+        },
+        {
+          "id": "binding:s2",
+          "name": "s2",
+          "type": "String",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "dropped",
+          "value": null
+        }
+      ],
+      "heap": [
+        {
+          "id": "heap:1",
+          "kind": "string",
+          "state": "freed",
+          "ownerBindingId": null,
+          "content": null
+        }
+      ],
+      "loans": [],
+      "stdout": ""
+    }
+  ]
+}
