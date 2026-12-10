@@ -1,0 +1,197 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 92
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 91
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "x",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 20,
+          "end": 21
+        }
+      },
+      {
+        "id": "binding:1",
+        "name": "r",
+        "mutable": false,
+        "type": "&i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:5",
+        "span": {
+          "start": 35,
+          "end": 36
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 91
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 91
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 16,
+              "end": 26
+            },
+            "bindingId": "binding:0",
+            "name": "x",
+            "nameSpan": {
+              "start": 20,
+              "end": 21
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:4",
+              "span": {
+                "start": 24,
+                "end": 25
+              },
+              "value": 1
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:5",
+            "span": {
+              "start": 31,
+              "end": 42
+            },
+            "bindingId": "binding:1",
+            "name": "r",
+            "nameSpan": {
+              "start": 35,
+              "end": 36
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "borrow",
+              "id": "node:6",
+              "span": {
+                "start": 39,
+                "end": 41
+              },
+              "mutable": false,
+              "target": {
+                "id": "node:7",
+                "span": {
+                  "start": 40,
+                  "end": 41
+                },
+                "name": "x",
+                "bindingId": "binding:0"
+              }
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:8",
+            "span": {
+              "start": 47,
+              "end": 65
+            },
+            "format": {
+              "id": "node:9",
+              "span": {
+                "start": 56,
+                "end": 60
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:10",
+              "span": {
+                "start": 62,
+                "end": 63
+              },
+              "name": "r",
+              "bindingId": "binding:1"
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:11",
+            "span": {
+              "start": 70,
+              "end": 89
+            },
+            "format": {
+              "id": "node:12",
+              "span": {
+                "start": 79,
+                "end": 83
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "dereference",
+              "id": "node:13",
+              "span": {
+                "start": 85,
+                "end": 87
+              },
+              "reference": {
+                "id": "node:14",
+                "span": {
+                  "start": 86,
+                  "end": 87
+                },
+                "name": "r",
+                "bindingId": "binding:1"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

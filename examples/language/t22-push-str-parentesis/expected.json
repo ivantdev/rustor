@@ -1,0 +1,155 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 99
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 98
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "s",
+        "mutable": true,
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 24,
+          "end": 25
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 98
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 98
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 16,
+              "end": 46
+            },
+            "bindingId": "binding:0",
+            "name": "s",
+            "nameSpan": {
+              "start": 24,
+              "end": 25
+            },
+            "mutable": true,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "string_from",
+              "id": "node:4",
+              "span": {
+                "start": 28,
+                "end": 45
+              },
+              "argument": {
+                "id": "node:5",
+                "span": {
+                  "start": 41,
+                  "end": 44
+                },
+                "value": "a"
+              }
+            }
+          },
+          {
+            "kind": "expression",
+            "id": "node:6",
+            "span": {
+              "start": 51,
+              "end": 69
+            },
+            "expression": {
+              "kind": "push_str",
+              "id": "node:7",
+              "span": {
+                "start": 51,
+                "end": 68
+              },
+              "receiver": {
+                "id": "node:8",
+                "span": {
+                  "start": 51,
+                  "end": 54
+                },
+                "name": "s",
+                "bindingId": "binding:0"
+              },
+              "argument": {
+                "id": "node:9",
+                "span": {
+                  "start": 64,
+                  "end": 67
+                },
+                "value": "b"
+              }
+            }
+          },
+          {
+            "kind": "expression",
+            "id": "node:10",
+            "span": {
+              "start": 74,
+              "end": 96
+            },
+            "expression": {
+              "kind": "push_str",
+              "id": "node:11",
+              "span": {
+                "start": 74,
+                "end": 95
+              },
+              "receiver": {
+                "id": "node:12",
+                "span": {
+                  "start": 74,
+                  "end": 79
+                },
+                "name": "s",
+                "bindingId": "binding:0"
+              },
+              "argument": {
+                "id": "node:13",
+                "span": {
+                  "start": 89,
+                  "end": 94
+                },
+                "value": "c"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

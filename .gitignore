@@ -9,3 +9,9 @@ output/playwright/
 .env.local
 .pnpm-store/
 infra/artifacts/
+/target/
+/packages/language-web/tools/
+/packages/*/dist/
+/packages/*/coverage/
+*.log
+.vitest-attachments/

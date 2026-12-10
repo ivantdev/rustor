@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_print_format",
+      "message": "Este uso de `println!` no forma parte del subconjunto.",
+      "explanation": "Se admiten `println!(\"texto\")` y `println!(\"texto {}\", valor)` con exactamente un `{}`; `{{` y `}}` escriben llaves.",
+      "span": {
+        "start": 16,
+        "end": 30
+      },
+      "related": []
+    }
+  ]
+}

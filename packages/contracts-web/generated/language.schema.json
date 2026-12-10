@@ -1,0 +1,1022 @@
+{
+  "$defs": {
+    "AssignTarget": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BindingId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "binding",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "bindingId",
+            "id",
+            "kind",
+            "name",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "dereference",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "reference",
+            "span"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BinaryOperator": {
+      "enum": [
+        "+",
+        "-",
+        "*"
+      ],
+      "type": "string"
+    },
+    "BindingDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "declarationId": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "id": {
+          "$ref": "#/$defs/BindingId"
+        },
+        "mutable": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/ScopeId"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypeName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "declarationId",
+        "id",
+        "mutable",
+        "name",
+        "scopeId",
+        "span",
+        "type"
+      ],
+      "type": "object"
+    },
+    "BindingId": {
+      "description": "Identidad opaca de un binding, asignada en orden de declaración.",
+      "pattern": "^binding:(0|[1-9][0-9]*)$",
+      "type": "string"
+    },
+    "Block": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/ScopeId"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/Statement"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "scopeId",
+        "span",
+        "statements"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "explanation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/DiagnosticOrigin"
+        },
+        "related": {
+          "items": {
+            "$ref": "#/$defs/RelatedInformation"
+          },
+          "type": "array"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "explanation",
+        "message",
+        "origin",
+        "related",
+        "severity",
+        "span"
+      ],
+      "type": "object"
+    },
+    "DiagnosticOrigin": {
+      "enum": [
+        "antlr",
+        "syn",
+        "subset",
+        "rustc",
+        "model"
+      ],
+      "type": "string"
+    },
+    "Expression": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "integer",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "value": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "span",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "span",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "string_literal",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "span",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BindingId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "identifier",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "bindingId",
+            "id",
+            "kind",
+            "name",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "binary",
+              "type": "string"
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "operator": {
+              "$ref": "#/$defs/BinaryOperator"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "left",
+            "operator",
+            "right",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "argument": {
+              "$ref": "#/$defs/StringLiteral"
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "string_from",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "argument",
+            "id",
+            "kind",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "clone",
+              "type": "string"
+            },
+            "receiver": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "receiver",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "borrow",
+              "type": "string"
+            },
+            "mutable": {
+              "type": "boolean"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "target": {
+              "$ref": "#/$defs/Identifier"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "mutable",
+            "span",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "dereference",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "reference",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "argument": {
+              "$ref": "#/$defs/StringLiteral"
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "push_str",
+              "type": "string"
+            },
+            "receiver": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "argument",
+            "id",
+            "kind",
+            "receiver",
+            "span"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Identifier": {
+      "additionalProperties": false,
+      "properties": {
+        "bindingId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BindingId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        }
+      },
+      "required": [
+        "bindingId",
+        "id",
+        "name",
+        "span"
+      ],
+      "type": "object"
+    },
+    "LimitKind": {
+      "enum": [
+        "source_bytes",
+        "nesting_depth",
+        "ast_nodes"
+      ],
+      "type": "string"
+    },
+    "MainFunction": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Block"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "nameSpan": {
+          "$ref": "#/$defs/Span"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        }
+      },
+      "required": [
+        "body",
+        "id",
+        "nameSpan",
+        "span"
+      ],
+      "type": "object"
+    },
+    "NodeId": {
+      "description": "Identidad opaca de un nodo del AST, asignada en preorden.",
+      "pattern": "^node:(0|[1-9][0-9]*)$",
+      "type": "string"
+    },
+    "PrintPiece": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "text",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "argument",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Program": {
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/BindingDeclaration"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "main": {
+          "$ref": "#/$defs/MainFunction"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/$defs/ScopeDeclaration"
+          },
+          "type": "array"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        }
+      },
+      "required": [
+        "bindings",
+        "id",
+        "main",
+        "scopes",
+        "span"
+      ],
+      "type": "object"
+    },
+    "RelatedInformation": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "span"
+      ],
+      "type": "object"
+    },
+    "ScopeDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "blockId": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "id": {
+          "$ref": "#/$defs/ScopeId"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScopeId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        }
+      },
+      "required": [
+        "blockId",
+        "id",
+        "parentId",
+        "span"
+      ],
+      "type": "object"
+    },
+    "ScopeId": {
+      "description": "Identidad opaca de un ámbito léxico, asignada en preorden de bloques.",
+      "pattern": "^scope:(0|[1-9][0-9]*)$",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "error",
+        "warning",
+        "note"
+      ],
+      "type": "string"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "description": "Intervalo semiabierto `[start, end)` en unidades de código UTF-16 sobre la fuente original.",
+      "properties": {
+        "end": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "end",
+        "start"
+      ],
+      "type": "object"
+    },
+    "Statement": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "$ref": "#/$defs/BindingId"
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "initializer": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "let",
+              "type": "string"
+            },
+            "mutable": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "nameSpan": {
+              "$ref": "#/$defs/Span"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "typeAnnotation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TypeAnnotation"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "bindingId",
+            "id",
+            "initializer",
+            "kind",
+            "mutable",
+            "name",
+            "nameSpan",
+            "span",
+            "typeAnnotation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "assign",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "target": {
+              "$ref": "#/$defs/AssignTarget"
+            },
+            "value": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "span",
+            "target",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "block",
+              "type": "string"
+            },
+            "scopeId": {
+              "$ref": "#/$defs/ScopeId"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "statements": {
+              "items": {
+                "$ref": "#/$defs/Statement"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "scopeId",
+            "span",
+            "statements"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "argument": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "format": {
+              "$ref": "#/$defs/StringLiteral"
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "print",
+              "type": "string"
+            },
+            "pieces": {
+              "items": {
+                "$ref": "#/$defs/PrintPiece"
+              },
+              "type": "array"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "argument",
+            "format",
+            "id",
+            "kind",
+            "pieces",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "id": {
+              "$ref": "#/$defs/NodeId"
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "expression",
+            "id",
+            "kind",
+            "span"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StringLiteral": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "span",
+        "value"
+      ],
+      "type": "object"
+    },
+    "TypeAnnotation": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeName"
+        }
+      },
+      "required": [
+        "id",
+        "span",
+        "type"
+      ],
+      "type": "object"
+    },
+    "TypeName": {
+      "enum": [
+        "i32",
+        "bool",
+        "String",
+        "&i32",
+        "&bool",
+        "&String",
+        "&mut i32",
+        "&mut bool",
+        "&mut String"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://rustor.local/contracts/0.1/language.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Salida completa de un adaptador: análisis del programa o agotamiento de un presupuesto.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "Resultado de `parseSource`: AST normalizado o `null` si hay errores de sintaxis o de soporte.",
+      "properties": {
+        "ast": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Program"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "const": "analysis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ast",
+        "diagnostics",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "Agotamiento de un presupuesto del análisis: no es un diagnóstico del programa, corresponde a `analysis_limit_exceeded`.",
+      "properties": {
+        "limit": {
+          "$ref": "#/$defs/LimitKind"
+        },
+        "maximum": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outcome": {
+          "const": "limit_exceeded",
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit",
+        "maximum",
+        "outcome"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "LanguageResult"
+}

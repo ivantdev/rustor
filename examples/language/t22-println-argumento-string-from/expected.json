@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_print_argument",
+      "message": "El argumento `String::from(\"x\")` de `println!` no se admite.",
+      "explanation": "El argumento puede ser un entero, `true`/`false`, una variable, `*referencia` o una operación `+`, `-` o `*`.",
+      "span": {
+        "start": 31,
+        "end": 48
+      },
+      "related": []
+    }
+  ]
+}

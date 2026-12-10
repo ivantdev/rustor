@@ -1,0 +1,15 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "missing_main",
+      "message": "El programa debe definir `fn main()`.",
+      "explanation": "El análisis comienza en `main`; escribe `fn main() { ... }`.",
+      "span": null,
+      "related": []
+    }
+  ]
+}

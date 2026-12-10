@@ -1,0 +1,5 @@
+fn main() {
+    macro_rules! m {
+        () => {};
+    }
+}

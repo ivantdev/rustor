@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_dereference",
+      "message": "La desreferencia `*r` no se admite.",
+      "explanation": "Solo se admite `*r` sobre una variable `r` que sea referencia a `i32` o `bool`.",
+      "span": {
+        "start": 71,
+        "end": 73
+      },
+      "related": []
+    }
+  ]
+}

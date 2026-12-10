@@ -77,3 +77,23 @@ Evidencia actual de esta revisión: [informe de UI/UX](../calidad/revision-ui-ux
 - C2, S06-AC04/08/09: comparación con render del nuevo Stitch, Stack/Heap y descriptor/bytes diferenciados, flechas dirigidas, código/invalidación, inspector por pestañas y salidas separadas. Recorrido general: 18 comprobaciones; UI/UX: 36; axe: cero infracciones detectadas en diez estados. Capturas actualizadas en el informe.
 - C3, S06-AC06/07: seis comprobaciones de análisis HTTP controlado conservan revisiones, cancelación, fuente anterior y rangos UTF-16/CRLF tras extraer el hook. AC05 e integración Rust siguen pendientes.
 - Revisión cruzada: A/B todavía pendiente. C4 no cambia en esta revisión. No se amplía el contrato para inventar capacidad/ABI ni se cierran tareas con fixtures.
+
+## Corrección del review de A — 10 de diciembre de 2026
+
+Codex reserva `packages/language-web/grammar/`, sus salidas generadas, pruebas y fixtures de `examples/language/` para corregir los dos hallazgos del PR #1 sobre `9820d71`: delimitación de escapes en strings/byte strings y comentarios de línea vacíos. Tareas afectadas: A1 y A2-MOVE/CORE; S02-AC01/03/04/06. Se comprobará la generación reproducible y la paridad con el adaptador Rust, sin cambiar contratos ni ampliar el subconjunto. La corrección no cierra por sí sola las tareas A ni sus revisiones cruzadas.
+
+Evidencia de la corrección (editor: Codex; working tree de `codex/a-lenguaje` sobre `9820d71`):
+
+- **S02-AC01, generación:** `pnpm --filter @rustor/language-web generate` y `check:generated` pasan con ANTLR 4.13.2. Se regeneraron los tres archivos; parser y Visitor solo cambian su cabecera de hashes. Los parches locales están registrados en `grammar/PROVENANCE.md`.
+- **S02-AC03/06, tokens y AST:** antes del ajuste fallaban 6 de las 20 pruebas nuevas del lexer y 5 de los 8 fixtures nuevos de paridad. Después pasan todos. Los casos comprueban el string terminado en barra inversa, byte strings, comentarios vacíos antes de `main` y de un `let`, rangos LF/CRLF y escapes Unicode con separadores. Los goldens nuevos se obtuvieron con `cargo build --locked -p rustor-language --example analyze` y se revisaron sus bindings, valores y diagnósticos.
+- **S02-AC04/05, rechazos:** la suite conserva los rechazos sintácticos y de allowlist. Los byte strings y comentarios de documentación de los nuevos casos se reconocen sin absorber código y se rechazan con origen `subset`; no se amplía el subconjunto.
+- **Validación completa:** `pnpm check` pasa los typechecks y 225 pruebas (6 de contratos y 219 de lenguaje); se mantiene únicamente la omisión preexistente de U+00A0. El corpus tiene 188 entradas, de las que 187 se comparan en ANTLR/syn. `cargo test --workspace --locked` pasa 53 pruebas, con un auxiliar de proceso ignorado intencionalmente. `git diff --check` pasa.
+- **Límites:** no se ejecutó un Worker en navegador real ni la integración con la interfaz. Las pruebas de Worker de esta suite usan dobles de protocolo. Revisión cruzada B/C pendiente; esta corrección no cierra A1 ni A2.
+
+## Compatibilidad de la web con main — 10 de diciembre de 2026
+
+Codex, por encargo de Iván, integra `origin/main` (`45fee2b`, merge de A) en `feature/c-web` (`3ece7cd`). Reserva `.gitignore`, `package.json`, los archivos de pnpm y este tablero para resolver los cinco conflictos. Se conservan los registros de A/C y los paquetes de contratos/lenguaje; no se declara integración de estos paquetes con la interfaz. Se unifican los comandos de validación de los tres paquetes y la versión de pnpm en 10.24.0; no cambia el alcance de S06 ni se cierran tareas pendientes.
+
+Prioridad de resolución indicada por Iván: conservar la implementación web de C y limitar los ajustes a integración. `git diff --exit-code 3ece7cd -- apps/web` no encuentra diferencias; se mantienen componentes, estilos, hooks, pruebas y configuración de calidad. Los cambios de `.gitignore` son la unión de reglas y el lockfile conserva las resoluciones previas de la web, añadiendo los importers/dependencias de A.
+
+Evidencia: `pnpm install --frozen-lockfile` pasa con pnpm 10.24.0; `pnpm check` valida los tipos de los tres paquetes y ejecuta 248 pruebas TypeScript, con la omisión preexistente de U+00A0. Pasan `pnpm lint`, `pnpm format:check`, `pnpm build`, `cargo test --workspace --locked` (53 pruebas y un auxiliar ignorado), `pnpm contracts:check` y `pnpm --filter @rustor/language-web check:generated`. El build conserva la advertencia conocida de `use no memo` en una dependencia. No se repitieron los recorridos de navegador ni se conecta el Worker/API con la UI en este merge; S06-AC05/06/07 y las revisiones cruzadas siguen pendientes.

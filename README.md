@@ -2,7 +2,7 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado: frontend inicial de C implementado, actualizado el 6 de diciembre de 2026.** La web funciona con demos manuales y un cliente HTTP preparado; todavía faltan parser ANTLR, contratos generados, API y motor Rust reales. Ver [manual de la web](apps/web/README.md) y [evidencia de C](docs/calidad/avance-c.md). Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
+**Estado: frontend inicial de C implementado, actualizado el 10 de diciembre de 2026.** La web funciona con demos manuales y un cliente HTTP preparado. El repositorio incluye los paquetes de contratos, análisis ANTLR/syn y adaptador rustc de A; su conexión con la interfaz y la API/motor Rust siguen pendientes. Ver [manual de la web](apps/web/README.md) y [evidencia de C](docs/calidad/avance-c.md). Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
 
 ## Decisiones acordadas
 

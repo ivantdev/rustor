@@ -1,0 +1,5 @@
+{
+  "outcome": "limit_exceeded",
+  "limit": "source_bytes",
+  "maximum": 16384
+}
