@@ -1,0 +1,82 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 59
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 40,
+          "end": 58
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "x",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 50,
+          "end": 51
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 30,
+        "end": 58
+      },
+      "nameSpan": {
+        "start": 33,
+        "end": 37
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 40,
+          "end": 58
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 46,
+              "end": 56
+            },
+            "bindingId": "binding:0",
+            "name": "x",
+            "nameSpan": {
+              "start": 50,
+              "end": 51
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:4",
+              "span": {
+                "start": 54,
+                "end": 55
+              },
+              "value": 1
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_assignment_target",
+      "message": "No se admite asignar a `x.campo`.",
+      "explanation": "Solo se asigna a una variable (`x = ...`) o a través de una referencia mutable (`*r = ...`).",
+      "span": {
+        "start": 35,
+        "end": 42
+      },
+      "related": []
+    }
+  ]
+}

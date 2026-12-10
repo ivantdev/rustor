@@ -1,0 +1,5 @@
+{
+  "outcome": "limit_exceeded",
+  "limit": "nesting_depth",
+  "maximum": 32
+}

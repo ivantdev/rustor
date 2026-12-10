@@ -4,8 +4,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rustor_contracts::api::{AnalysisStage, AnalyzeRequest, ErrorCode};
 use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::limits;
-use rustor_contracts::source::{source_sha256, SourceOffsets};
+use rustor_contracts::source::source_sha256;
 use rustor_contracts::trace::Trace;
+use rustor_contracts::SourceIndex;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
@@ -137,7 +138,9 @@ impl WorkerResult {
                     })
             }
             Self::Diagnostics { stage, diagnostics } => {
-                let offsets = SourceOffsets::new(&request.source);
+                let Ok(offsets) = SourceIndex::new(&request.source) else {
+                    return false;
+                };
                 diagnostics
                     .iter()
                     .any(|item| item.severity == Severity::Error)

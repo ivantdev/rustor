@@ -1,6 +1,6 @@
 # Decisiones técnicas
 
-El proyecto usa Rust para el backend y Podman para el despliegue. Los lockfiles del workspace fijan las dependencias del rol B. La elección del parser autoritativo se valida en A1 y los digests de las imágenes se registran en C4.
+El proyecto usa Rust para el backend y Podman para el despliegue. Los lockfiles fijan las dependencias de los roles A y B. El corpus compara el parser autoritativo con el Visitor ANTLR. Los digests de las imágenes se registran en C4.
 
 ## Stack elegido
 
@@ -17,7 +17,7 @@ El proyecto usa Rust para el backend y Podman para el despliegue. Los lockfiles 
 | Espacio visual | `@xyflow/react` (React Flow) | Nodos, jerarquía, conexiones y navegación espacial |
 | Estado del reproductor | Reducer de React y estructuras readonly | Presentación separada de snapshots semánticos |
 | Parser del navegador | ANTLR 4.13.2, runtime `antlr4`, destino TypeScript | Lexer, parser y Visitor como aporte académico |
-| Parser autoritativo | Propuesta: `syn` + `proc_macro2` con `span-locations` | Analizar fuente desde Rust y bajar solo el subconjunto a nuestro AST |
+| Parser autoritativo | `syn` + `proc_macro2` con `span-locations` | Analizar fuente desde Rust y bajar solo el subconjunto a nuestro AST |
 | Compilación | `rustc` estable fijado, edición 2021 | Comprobación real y diagnósticos JSON |
 | Motor didáctico | Rust, dentro del proceso de análisis aislado | Interpretar el AST admitido y generar snapshots |
 | Despliegue | Podman rootless en Linux, cgroups v2, systemd/Quadlet | API en contenedor y trabajos efímeros separados |
@@ -61,15 +61,15 @@ Los trabajos son contenedores separados del contenedor de la API, creados en el 
 
 No se requieren Redis, base de datos, cuentas ni colas distribuidas. La admisión es acotada; el runner vuelve a aplicar el límite global. El destino es Linux con HTTPS y frontend/API bajo el mismo origen. Proveedor y coste siguen pendientes. Ver [operación](operacion-backend.md).
 
-## ADR-006: parser autoritativo, propuesta por validar
+## ADR-006 Parser autoritativo
 
 ANTLR convierte fuente en árbol sintáctico; nuestro Visitor construye AST e identifica construcciones admitidas. Nunca sustituye al borrow checker ni produce por sí solo los pasos de ejecución. Sigue en el navegador y en los entregables del curso.
 
-ANTLR no lista Rust como destino oficial. Para evitar añadir otro runtime al backend Rust, se propone `syn::parse_file` y un adaptador explícito de su AST al AST del proyecto. `syn` analiza sintaxis; no expande macros ni comprueba tipos, ownership o préstamos. Esas comprobaciones siguen en `rustc`, y las reglas educativas en el motor.
+El backend usa `syn` con un adaptador explícito al AST del proyecto. El parser reconoce la sintaxis y la allowlist aplica el alcance acordado. `rustc` valida tipos, propiedad y préstamos. El motor consume el AST tras esa validación.
 
 El coste es mantener dos adaptadores: Visitor ANTLR en TypeScript y normalización de `syn` en Rust. A compara AST, rangos y aceptación del subconjunto con fixtures comunes; B revisa el contrato y consume exclusivamente el AST normalizado. Las diferencias en sintaxis Rust ajena al subconjunto se documentan, sin prometer equivalencia de parsers completos. La API siempre decide sobre su propio análisis.
 
-D1 debe demostrar generación ANTLR, parseo Rust y equivalencia de un fixture con Unicode/CRLF. Si falla, revisar esta decisión antes de ampliar funcionalidades. Conservar ANTLR también en backend exigiría un puente a un destino oficial, por ejemplo un helper Java; es posible, pero añade runtime, protocolo y trabajo de empaquetado. Un destino Rust comunitario exige verificar generador/runtime y gramática, y no se adopta como supuesto. No cambiar silenciosamente de parser.
+La integración local comprobó la regeneración ANTLR y la paridad sobre el corpus, incluidos tildes, emoji y CRLF. La suite conserva el caso conocido del espacio U+00A0 fuera del subconjunto como omisión documentada. Ver las [pruebas de paridad](../../packages/language-web/test/parity.test.ts) y la [evidencia de integración](../specs/tareas.md#integración-local-de-a-y-b).
 
 ## Cambios y fuentes
 

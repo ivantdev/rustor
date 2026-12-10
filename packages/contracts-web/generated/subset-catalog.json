@@ -1,0 +1,228 @@
+{
+  "contractVersion": "0.1",
+  "grammarRevision": "rustor-language-web 0.1.0 (ANTLR 4.13.2, grammars-v4 3905400)",
+  "entries": [
+    {
+      "code": "unsupported_shebang",
+      "template": "La línea inicial `#!` (shebang) no forma parte del subconjunto.",
+      "parameter": null,
+      "explanation": "Elimina la primera línea; el programa se analiza como un único archivo Rust."
+    },
+    {
+      "code": "unsupported_doc_comment",
+      "template": "Los comentarios de documentación no forman parte del subconjunto.",
+      "parameter": null,
+      "explanation": "Rust trata `///`, `//!`, `/** */` y `/*! */` como atributos. Usa comentarios normales con `//` o `/* */`."
+    },
+    {
+      "code": "unsupported_attribute",
+      "template": "Los atributos `#[...]` y `#![...]` no forman parte del subconjunto.",
+      "parameter": null,
+      "explanation": "Los atributos cambian cómo compila el programa; el modelo didáctico solo interpreta código sin atributos."
+    },
+    {
+      "code": "unsupported_item",
+      "template": "Solo se admite una función `fn main()`; este elemento queda fuera del subconjunto.",
+      "parameter": null,
+      "explanation": "Funciones auxiliares, `use`, `mod`, `struct`, `enum`, `impl`, `const`, `static`, `extern crate` y macros propias son ampliaciones futuras."
+    },
+    {
+      "code": "missing_main",
+      "template": "El programa debe definir `fn main()`.",
+      "parameter": null,
+      "explanation": "El análisis comienza en `main`; escribe `fn main() { ... }`."
+    },
+    {
+      "code": "unsupported_main_signature",
+      "template": "`main` debe declararse como `fn main()` sin parámetros, tipo de retorno, genéricos, visibilidad ni calificadores.",
+      "parameter": null,
+      "explanation": "Escribe exactamente `fn main() { ... }`."
+    },
+    {
+      "code": "unsupported_tail_expression",
+      "template": "Un bloque no puede terminar en una expresión que produce un valor.",
+      "parameter": null,
+      "explanation": "Los bloques del subconjunto son instrucciones sin valor de retorno; termina la instrucción con `;`."
+    },
+    {
+      "code": "unsupported_expression_statement",
+      "template": "Esta instrucción no tiene un efecto admitido por el subconjunto.",
+      "parameter": null,
+      "explanation": "Como instrucciones se admiten `let`, asignaciones `x = ...` o `*r = ...`, bloques, `println!` y `.push_str(\"...\")`."
+    },
+    {
+      "code": "unsupported_pattern",
+      "template": "Solo se admiten patrones simples: `let nombre` o `let mut nombre`.",
+      "parameter": null,
+      "explanation": "Tuplas, `_`, `ref`, `@` y otros patrones son ampliaciones futuras."
+    },
+    {
+      "code": "deferred_initialization",
+      "template": "Toda declaración `let` debe inicializarse en la misma instrucción.",
+      "parameter": null,
+      "explanation": "La declaración diferida (`let r;`) se necesita para ejemplos de referencias que escapan de su ámbito, que están fuera del núcleo."
+    },
+    {
+      "code": "unsupported_let_else",
+      "template": "`let ... else` no forma parte del subconjunto.",
+      "parameter": null,
+      "explanation": "Usa una declaración `let` simple con inicializador."
+    },
+    {
+      "code": "unsupported_type",
+      "template": "El tipo `{text}` no forma parte del subconjunto.",
+      "parameter": "text",
+      "explanation": "Solo se admiten `i32`, `bool`, `String` y referencias directas `&T` o `&mut T` a esos tipos, sin lifetimes explícitos."
+    },
+    {
+      "code": "unsupported_expression",
+      "template": "La construcción {construct} no forma parte del subconjunto.",
+      "parameter": "construct",
+      "explanation": "El subconjunto admite `fn main()`, `let`/`let mut` inicializados, tipos `i32`, `bool` y `String`, referencias directas `&x`/`&mut x`, `+`, `-` y `*` entre `i32`, `String::from(\"...\")`, `.clone()`, `.push_str(\"...\")`, bloques `{ ... }` y `println!`."
+    },
+    {
+      "code": "unsupported_operator",
+      "template": "El operador `{operator}` no forma parte del subconjunto.",
+      "parameter": "operator",
+      "explanation": "Solo se admiten `+`, `-` y `*` entre valores `i32`; no hay operadores unarios, de comparación ni lógicos."
+    },
+    {
+      "code": "unsupported_literal",
+      "template": "Los literales {kind} no forman parte del subconjunto.",
+      "parameter": "kind",
+      "explanation": "Se admiten enteros `i32` sin sufijo o con sufijo `i32`, `true`, `false` y literales de cadena como argumento."
+    },
+    {
+      "code": "unsupported_string_literal",
+      "template": "Un literal de cadena solo se admite como argumento de `String::from`, `.push_str` o `println!`.",
+      "parameter": null,
+      "explanation": "El subconjunto no modela `&str` como valor; usa `String::from(\"...\")`."
+    },
+    {
+      "code": "integer_out_of_range",
+      "template": "El literal entero `{text}` está fuera del rango de `i32`.",
+      "parameter": "text",
+      "explanation": "Los literales enteros admitidos van de 0 a 2147483647; los negativos se obtienen restando."
+    },
+    {
+      "code": "unsupported_path",
+      "template": "La ruta `{text}` no forma parte del subconjunto.",
+      "parameter": "text",
+      "explanation": "Solo se admiten nombres de variables y la llamada `String::from(\"...\")`."
+    },
+    {
+      "code": "unsupported_call",
+      "template": "La llamada `{text}` no forma parte del subconjunto.",
+      "parameter": "text",
+      "explanation": "La única llamada admitida es `String::from(\"...\")` con un literal de cadena."
+    },
+    {
+      "code": "unsupported_method",
+      "template": "El método `{name}` no se admite en esta forma.",
+      "parameter": "name",
+      "explanation": "Solo se admiten `x.clone()` sin argumentos y `x.push_str(\"...\")` con un literal, sobre una variable."
+    },
+    {
+      "code": "unsupported_macro",
+      "template": "La macro `{text}!` no forma parte del subconjunto.",
+      "parameter": "text",
+      "explanation": "La única macro admitida es `println!(...)` con paréntesis."
+    },
+    {
+      "code": "unsupported_print_format",
+      "template": "Este uso de `println!` no forma parte del subconjunto.",
+      "parameter": null,
+      "explanation": "Se admiten `println!(\"texto\")` y `println!(\"texto {}\", valor)` con exactamente un `{}`; `{{` y `}}` escriben llaves."
+    },
+    {
+      "code": "unsupported_print_argument",
+      "template": "El argumento `{text}` de `println!` no se admite.",
+      "parameter": "text",
+      "explanation": "El argumento puede ser un entero, `true`/`false`, una variable, `*referencia` o una operación `+`, `-` o `*`."
+    },
+    {
+      "code": "unsupported_string_argument",
+      "template": "El argumento `{text}` debe ser un literal de cadena.",
+      "parameter": "text",
+      "explanation": "`String::from` y `.push_str` solo reciben un literal como `\"hola\"`."
+    },
+    {
+      "code": "unsupported_borrow",
+      "template": "El préstamo `{text}` no se admite en esta posición.",
+      "parameter": "text",
+      "explanation": "Solo se admite tomar prestada una variable directamente al declarar: `let r = &x;` o `let r = &mut x;`."
+    },
+    {
+      "code": "unsupported_dereference",
+      "template": "La desreferencia `{text}` no se admite.",
+      "parameter": "text",
+      "explanation": "Solo se admite `*r` sobre una variable `r` que sea referencia a `i32` o `bool`."
+    },
+    {
+      "code": "unsupported_assignment_target",
+      "template": "No se admite asignar a `{text}`.",
+      "parameter": "text",
+      "explanation": "Solo se asigna a una variable (`x = ...`) o a través de una referencia mutable (`*r = ...`)."
+    },
+    {
+      "code": "non_ascii_identifier",
+      "template": "El identificador `{name}` contiene caracteres no ASCII.",
+      "parameter": "name",
+      "explanation": "El subconjunto solo admite identificadores ASCII; los literales de cadena sí pueden contener cualquier carácter."
+    },
+    {
+      "code": "raw_identifier",
+      "template": "El identificador crudo `{name}` no forma parte del subconjunto.",
+      "parameter": "name",
+      "explanation": "Usa un nombre que no sea palabra reservada en lugar de `r#nombre`."
+    },
+    {
+      "code": "duplicate_binding",
+      "template": "El nombre `{name}` ya fue declarado.",
+      "parameter": "name",
+      "explanation": "El núcleo exige nombres únicos en todo el programa; el shadowing es una ampliación futura."
+    },
+    {
+      "code": "unsupported_reference_use",
+      "template": "La referencia `{name}` no puede usarse como valor en esta posición.",
+      "parameter": "name",
+      "explanation": "Una referencia se lee en `println!` o se desreferencia con `*`; no se copia, mueve, almacena ni opera directamente."
+    },
+    {
+      "code": "unsupported_reference_reassign",
+      "template": "La referencia `{name}` no puede reasignarse.",
+      "parameter": "name",
+      "explanation": "Cada referencia apunta a una única variable durante toda su vida en el subconjunto."
+    },
+    {
+      "code": "unsupported_dereference_write",
+      "template": "Solo se admite escribir a través de una referencia `&mut i32`.",
+      "parameter": null,
+      "explanation": "La escritura `*r = valor` se admite cuando `r` es `&mut i32`."
+    },
+    {
+      "code": "unsupported_reference_chain",
+      "template": "No se admiten referencias a referencias.",
+      "parameter": null,
+      "explanation": "Toma prestada directamente la variable original: `&x` o `&mut x`."
+    },
+    {
+      "code": "unsupported_operand_type",
+      "template": "Los operadores aritméticos solo se admiten entre valores `i32`.",
+      "parameter": null,
+      "explanation": "Concatenar `String` con `+` o operar con referencias son ampliaciones futuras; usa `*r` para leer un `i32` prestado."
+    },
+    {
+      "code": "unsupported_clone_receiver",
+      "template": "`.clone()` solo se admite sobre una variable de tipo `String`.",
+      "parameter": null,
+      "explanation": "Los `i32` y `bool` se copian sin `.clone()`; clonar a través de referencias está fuera del núcleo."
+    },
+    {
+      "code": "unsupported_method_receiver",
+      "template": "`.push_str` solo se admite directamente sobre una variable `String`.",
+      "parameter": null,
+      "explanation": "Modificar un `String` a través de `&mut String` está fuera del núcleo."
+    }
+  ]
+}

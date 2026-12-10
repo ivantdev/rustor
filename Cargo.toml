@@ -1,14 +1,27 @@
 [workspace]
-members = ["crates/api", "crates/contracts", "crates/engine", "crates/job", "crates/runner", "crates/runner/protocol"]
+members = [
+    "crates/api",
+    "crates/compiler",
+    "crates/contracts",
+    "crates/engine",
+    "crates/job",
+    "crates/language",
+    "crates/runner",
+    "crates/runner/protocol",
+]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
 version = "0.1.0"
 rust-version = "1.98.1"
+license = "MIT"
+publish = false
 
 [workspace.dependencies]
 rustor-contracts = { path = "crates/contracts" }
+rustor-compiler = { path = "crates/compiler" }
+rustor-language = { path = "crates/language" }
 rustor-engine = { path = "crates/engine" }
 rustor-job = { path = "crates/job" }
 rustor-runner = { path = "crates/runner" }
@@ -23,3 +36,25 @@ tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process"
 tokio-util = { version = "=0.7.18", features = ["rt"] }
 uuid = { version = "=1.19.0", features = ["v4", "serde"] }
 tempfile = "=3.27.0"
+syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "extra-traits"] }
+proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "warn"
+panic = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+todo = "deny"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"

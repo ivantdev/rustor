@@ -1,0 +1,229 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 147
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 146
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "s",
+        "mutable": false,
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 20,
+          "end": 21
+        }
+      },
+      {
+        "id": "binding:1",
+        "name": "c",
+        "mutable": true,
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:6",
+        "span": {
+          "start": 58,
+          "end": 59
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 146
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 146
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 16,
+              "end": 45
+            },
+            "bindingId": "binding:0",
+            "name": "s",
+            "nameSpan": {
+              "start": 20,
+              "end": 21
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "string_from",
+              "id": "node:4",
+              "span": {
+                "start": 24,
+                "end": 44
+              },
+              "argument": {
+                "id": "node:5",
+                "span": {
+                  "start": 37,
+                  "end": 43
+                },
+                "value": "hola"
+              }
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:6",
+            "span": {
+              "start": 50,
+              "end": 72
+            },
+            "bindingId": "binding:1",
+            "name": "c",
+            "nameSpan": {
+              "start": 58,
+              "end": 59
+            },
+            "mutable": true,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "clone",
+              "id": "node:7",
+              "span": {
+                "start": 62,
+                "end": 71
+              },
+              "receiver": {
+                "id": "node:8",
+                "span": {
+                  "start": 62,
+                  "end": 63
+                },
+                "name": "s",
+                "bindingId": "binding:0"
+              }
+            }
+          },
+          {
+            "kind": "expression",
+            "id": "node:9",
+            "span": {
+              "start": 77,
+              "end": 98
+            },
+            "expression": {
+              "kind": "push_str",
+              "id": "node:10",
+              "span": {
+                "start": 77,
+                "end": 97
+              },
+              "receiver": {
+                "id": "node:11",
+                "span": {
+                  "start": 77,
+                  "end": 78
+                },
+                "name": "c",
+                "bindingId": "binding:1"
+              },
+              "argument": {
+                "id": "node:12",
+                "span": {
+                  "start": 88,
+                  "end": 96
+                },
+                "value": " mundo"
+              }
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:13",
+            "span": {
+              "start": 103,
+              "end": 121
+            },
+            "format": {
+              "id": "node:14",
+              "span": {
+                "start": 112,
+                "end": 116
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:15",
+              "span": {
+                "start": 118,
+                "end": 119
+              },
+              "name": "s",
+              "bindingId": "binding:0"
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:16",
+            "span": {
+              "start": 126,
+              "end": 144
+            },
+            "format": {
+              "id": "node:17",
+              "span": {
+                "start": 135,
+                "end": 139
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:18",
+              "span": {
+                "start": 141,
+                "end": 142
+              },
+              "name": "c",
+              "bindingId": "binding:1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

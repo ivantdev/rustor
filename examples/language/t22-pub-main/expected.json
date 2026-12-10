@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_main_signature",
+      "message": "`main` debe declararse como `fn main()` sin parámetros, tipo de retorno, genéricos, visibilidad ni calificadores.",
+      "explanation": "Escribe exactamente `fn main() { ... }`.",
+      "span": {
+        "start": 7,
+        "end": 11
+      },
+      "related": []
+    }
+  ]
+}

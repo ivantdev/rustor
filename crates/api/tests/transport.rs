@@ -7,6 +7,7 @@ use rustor_contracts::api::{AnalysisStage, ErrorCode};
 use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::limits;
 use rustor_contracts::trace::{Trace, TraceEvent};
+use rustor_job::{Job, SynLanguage, GRAMMAR_REVISION};
 use rustor_runner::{Runtime, RuntimeError};
 use rustor_runner_protocol::{Versions, WorkerFailure, WorkerRequest, WorkerResult};
 use serde_json::{json, Value};
@@ -21,9 +22,14 @@ use uuid::Uuid;
 
 const TRACE: &str = include_str!("../../../docs/arquitectura/ejemplos/traza-move.json");
 const MARK: &str = "rustor-privacy-fixture-4fd78";
+const INTEGRATION_MOVE: &str =
+    include_str!("../../../examples/language/t02-move-string-multilinea/input.rs");
+const INTEGRATION_REJECTED: &str =
+    include_str!("../../../examples/language/t03-uso-tras-move/input.rs");
 
 #[derive(Clone, Copy)]
 enum Mode {
+    Integrated,
     Trace,
     Diagnostics,
     AwaitDisconnect,
@@ -64,6 +70,37 @@ impl Runtime for TestRuntime {
         assert!(!input.job_id.is_nil());
         self.started.notify_one();
         match self.mode {
+            Mode::Integrated => {
+                // This runtime runs only the two trusted fixtures through the production adapters.
+                assert!(matches!(
+                    input.request.source.as_str(),
+                    INTEGRATION_MOVE | INTEGRATION_REJECTED
+                ));
+                tokio::task::spawn_blocking(move || {
+                    let work = tempfile::tempdir().unwrap();
+                    let output = std::process::Command::new("rustc")
+                        .args(["--print", "sysroot"])
+                        .output()
+                        .unwrap();
+                    assert!(output.status.success());
+                    let rustc = std::path::PathBuf::from(
+                        std::str::from_utf8(&output.stdout).unwrap().trim(),
+                    )
+                    .join("bin/rustc");
+                    let compiler = rustor_compiler::Compiler::new(
+                        rustor_compiler::CompilerConfig::new(rustc, work.path()),
+                    )
+                    .unwrap();
+                    Job {
+                        grammar_revision: GRAMMAR_REVISION.into(),
+                        language: SynLanguage,
+                        compiler,
+                    }
+                    .analyze(input)
+                })
+                .await
+                .map_err(|_| RuntimeError::Job(WorkerFailure::Internal))
+            }
             Mode::Trace => {
                 let mut trace: Trace = serde_json::from_str(TRACE).unwrap();
                 trace.trace_id = format!("trace:{}", input.job_id);
@@ -247,6 +284,46 @@ async fn preserves_trace_and_diagnostics_across_http_and_unix_without_logging_co
     assert_eq!(result["stage"], "compile");
     assert_eq!(result["diagnostics"][0]["code"], "E0382");
     assert!(result.get("trace").is_none());
+    server.finish().await;
+}
+
+#[tokio::test]
+async fn http_to_unix_runs_the_integrated_parser_compiler_and_engine() {
+    let server = TestServer::start(Mode::Integrated).await;
+    let (status, _, result) = exchange(
+        server.addr,
+        "POST",
+        "/api/v1/analyze",
+        &payload(INTEGRATION_MOVE),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(result["outcome"], "trace");
+    let trace: Trace = serde_json::from_value(result["trace"].clone()).unwrap();
+    assert_eq!(trace.source, INTEGRATION_MOVE);
+    assert_eq!(
+        trace.source_sha256,
+        rustor_contracts::source::source_sha256(INTEGRATION_MOVE)
+    );
+    assert_eq!(trace.client_revision, 7);
+    assert_eq!(trace.grammar_revision, GRAMMAR_REVISION);
+    assert_eq!(trace.snapshots.len(), 5);
+    assert!(matches!(
+        trace.snapshots[2].events.as_slice(),
+        [TraceEvent::Move { .. }]
+    ));
+
+    let (status, _, result) = exchange(
+        server.addr,
+        "POST",
+        "/api/v1/analyze",
+        &payload(INTEGRATION_REJECTED),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(result["outcome"], "diagnostics");
+    assert_eq!(result["stage"], "compile");
+    assert_eq!(result["diagnostics"][0]["code"], "E0382");
     server.finish().await;
 }
 

@@ -6,13 +6,13 @@ Responsable: A. Revisión: C para posiciones y B para AST/semántica. Tareas: A1
 
 ANTLR analiza código en el navegador y el backend construye su propio AST autoritativo. Ambos adaptadores coinciden para el subconjunto admitido y explican las exclusiones.
 
-Fuentes: [alcance](../../proyecto/contexto-y-alcance.md), [ADR-006](../../arquitectura/decisiones-tecnicas.md#adr-006-parser-autoritativo-propuesta-por-validar), [contratos](../../arquitectura/contratos.md) y [corpus](../../calidad/requisitos-y-validacion.md). Requisitos: R01, R02, R03, R19, R22. Casos: T09, T12, T13, T14, T19, T22.
+Fuentes: [alcance](../../proyecto/contexto-y-alcance.md), [ADR-006](../../arquitectura/decisiones-tecnicas.md#adr-006-parser-autoritativo), [contratos](../../arquitectura/contratos.md) y [corpus](../../calidad/requisitos-y-validacion.md). Requisitos: R01, R02, R03, R19, R22. Casos: T09, T12, T13, T14, T19, T22.
 
 ## Alcance y rutas
 
 Rutas: `packages/language-web/`, `crates/language/` y fixtures de lenguaje en `examples/`. Incluir `.g4`, bases TypeScript, licencias, generación reproducible, Visitor, resolución de nombres y allowlist. Exportar datos del contrato, no clases ANTLR/syn.
 
-`syn` sigue siendo propuesta hasta A1. Cambiar el parser Rust exige registrar la decisión y su coste en ADR-006; no añadir un runtime o destino comunitario por conveniencia sin verificarlo. La gramática completa puede reconocer más Rust que el modelo: solo la allowlist habilita semántica.
+ADR-006 registra la elección de `syn` y la evidencia local de paridad. Los cambios al parser Rust se registran allí con su coste y las pruebas correspondientes. La gramática completa puede reconocer más Rust que el modelo y la allowlist delimita lo que se interpreta.
 
 Fuera de alcance: borrow checker propio, expansión general de macros, compilación y ejecución del motor. No editar contratos generados; cambios del AST vuelven al editor de G1.
 

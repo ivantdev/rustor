@@ -1,13 +1,15 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ast::{BindingId, ScopeId, TypeName};
+use crate::ast::TypeName;
 use crate::diagnostic::Diagnostic;
 use crate::limits::CLIENT_REVISION_MAX;
 use crate::source::Span;
 use crate::{required_nullable, ContractVersion, Edition};
 
 pub type AllocationId = String;
+pub type BindingId = String;
+pub type ScopeId = String;
 pub type FrameId = String;
 pub type LoanId = String;
 

@@ -11,128 +11,6 @@ export type ErrorCode =
   | "analysis_timeout"
   | "internal_error";
 export type ContractVersion = "0.1";
-export type ProgramKind = "program";
-export type Statement =
-  | {
-      bindingId: string;
-      id: string;
-      initializer: Expression;
-      kind: "let";
-      mutable: boolean;
-      name: string;
-      span: Span;
-      type: TypeName | null;
-    }
-  | {
-      id: string;
-      kind: "assign";
-      span: Span;
-      target: AssignmentTarget;
-      value: Expression;
-    }
-  | {
-      body: Statement[];
-      closeSpan: Span;
-      id: string;
-      kind: "block";
-      scopeId: string;
-      span: Span;
-    }
-  | {
-      argument: Expression | null;
-      format: Expression;
-      id: string;
-      kind: "print";
-      span: Span;
-    }
-  | {
-      expression: Expression;
-      id: string;
-      kind: "expression";
-      span: Span;
-    };
-export type Expression =
-  | {
-      id: string;
-      kind: "integer";
-      span: Span;
-      value: number;
-    }
-  | {
-      id: string;
-      kind: "boolean";
-      span: Span;
-      value: boolean;
-    }
-  | {
-      id: string;
-      kind: "string_literal";
-      span: Span;
-      value: string;
-    }
-  | {
-      bindingId: string;
-      id: string;
-      kind: "identifier";
-      span: Span;
-    }
-  | {
-      id: string;
-      kind: "binary";
-      left: Expression;
-      operator: BinaryOperator;
-      right: Expression;
-      span: Span;
-    }
-  | {
-      argument: Expression;
-      id: string;
-      kind: "string_from";
-      span: Span;
-    }
-  | {
-      bindingId: string;
-      id: string;
-      kind: "clone";
-      span: Span;
-    }
-  | {
-      id: string;
-      kind: "borrow";
-      mutable: boolean;
-      span: Span;
-      targetBindingId: string;
-    }
-  | {
-      id: string;
-      kind: "dereference";
-      referenceBindingId: string;
-      span: Span;
-    }
-  | {
-      argument: Expression;
-      bindingId: string;
-      id: string;
-      kind: "push_str";
-      span: Span;
-    };
-export type BinaryOperator = "+" | "-" | "*";
-export type TypeName =
-  "i32" | "bool" | "String" | "&i32" | "&bool" | "&String" | "&mut i32" | "&mut bool" | "&mut String";
-export type AssignmentTarget =
-  | {
-      bindingId: string;
-      id: string;
-      kind: "binding";
-      span: Span;
-    }
-  | {
-      id: string;
-      kind: "dereference";
-      referenceBindingId: string;
-      span: Span;
-    };
-export type MainKind = "main";
 export type AnalyzeResponse =
   | {
       clientRevision: number;
@@ -155,6 +33,8 @@ export type Edition = "2021";
 export type CompilerStatus = "accepted";
 export type ExecutionKind = "didactic";
 export type BindingState = "live" | "moved" | "dropped";
+export type TypeName =
+  "i32" | "bool" | "String" | "&i32" | "&bool" | "&String" | "&mut i32" | "&mut bool" | "&mut String";
 export type Value =
   | {
       kind: "i32";
@@ -259,7 +139,6 @@ export interface ContractTypes {
   diagnostic: Diagnostic;
   error: ErrorResponse;
   health: HealthResponse;
-  program: Program;
   request: AnalyzeRequest;
   response: AnalyzeResponse;
   trace: Trace;
@@ -269,14 +148,17 @@ export interface Diagnostic {
   explanation: string | null;
   message: string;
   origin: DiagnosticOrigin;
-  related: RelatedDiagnostic[];
+  related: RelatedInformation[];
   severity: Severity;
   span: Span | null;
 }
-export interface RelatedDiagnostic {
+export interface RelatedInformation {
   message: string;
   span: Span | null;
 }
+/**
+ * Intervalo semiabierto `[start, end)` en unidades de código UTF-16 sobre la fuente original.
+ */
 export interface Span {
   end: number;
   start: number;
@@ -298,20 +180,6 @@ export interface HealthResponse {
   podmanProfileVerified: boolean;
   runnerAvailable: boolean;
   serviceVersion: string;
-}
-export interface Program {
-  id: string;
-  kind: ProgramKind;
-  main: Main;
-  span: Span;
-}
-export interface Main {
-  body: Statement[];
-  closeSpan: Span;
-  id: string;
-  kind: MainKind;
-  scopeId: string;
-  span: Span;
 }
 export interface AnalyzeRequest {
   clientRevision: number;

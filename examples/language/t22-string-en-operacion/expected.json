@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_operand_type",
+      "message": "Los operadores aritméticos solo se admiten entre valores `i32`.",
+      "explanation": "Concatenar `String` con `+` o operar con referencias son ampliaciones futuras; usa `*r` para leer un `i32` prestado.",
+      "span": {
+        "start": 55,
+        "end": 60
+      },
+      "related": []
+    }
+  ]
+}

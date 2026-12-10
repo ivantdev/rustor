@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_call",
+      "message": "La llamada `Punto(1)` no forma parte del subconjunto.",
+      "explanation": "La única llamada admitida es `String::from(\"...\")` con un literal de cadena.",
+      "span": {
+        "start": 24,
+        "end": 32
+      },
+      "related": []
+    }
+  ]
+}

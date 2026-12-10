@@ -1,6 +1,6 @@
 # Contratos entre componentes
 
-La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema JSON Schema Draft 7, los tipos TypeScript y los validadores Ajv generados. `pnpm contracts:generate` regenera los tres artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
+La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema de lenguaje JSON Schema 2020-12, el esquema HTTP y de traza Draft 7, sus tipos TypeScript y los validadores Ajv. `pnpm contracts:generate` regenera los artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
 
 ## Reglas comunes
 
@@ -32,11 +32,11 @@ type ExpressionKind = 'integer' | 'boolean' | 'string_literal' | 'identifier'
 
 El AST incluye `program` y `main`, declaraciones con nombre/tipo opcional/mutabilidad/inicializador, asignaciones con destino, bloques con instrucciones y expresiones con operandos explícitos. Los literales de cadena son argumentos de las operaciones admitidas; no un tipo `&str` general. `binary` lleva operador de allowlist y dos operandos; no código ejecutable. `borrow` indica mutabilidad y binding destino resuelto. El resolvedor crea IDs de binding y liga identificadores a ellos; el motor no busca variables globalmente por texto.
 
-`program` lleva `main`. Los nodos `main` y `block` llevan `scopeId`, `body` y `closeSpan`, el rango de la llave de cierre. `let` lleva `bindingId`, `name`, `mutable`, `type` (nulo si se infiere) e `initializer`. `assign` lleva `target` y `value`. El destino es un nodo `binding` con `bindingId` o `dereference` con `referenceBindingId`. `print` lleva `format` y `argument`, nulo en la forma sin argumento. Una instrucción `expression` contiene `expression`.
+El AST unificado adopta la representación que comparten los adaptadores `language` y `language-web`. `Program` incluye `main` y las tablas `scopes` y `bindings`. `main.body` es un bloque con `scopeId` y `statements`. El `span` de un bloque incluye sus llaves. `let` lleva `bindingId`, `name`, `nameSpan`, `mutable`, `typeAnnotation` e `initializer`. `assign` lleva `target` y `value`. El destino puede ser un identificador o una desreferencia con el identificador en `reference`. `print` incluye `format`, `pieces` del formato y `argument`, nulo cuando no hay argumento.
 
-`integer`, `boolean` y `string_literal` llevan `value`. `identifier` y `clone` llevan `bindingId`; `push_str` lleva también `argument`, un literal. `string_from` solo lleva `argument`. `binary` lleva `operator` (`+`, `-`, `*`), `left` y `right`. `borrow` lleva `targetBindingId` y `mutable`. `dereference` lleva `referenceBindingId`.
+`integer`, `boolean` y `string_literal` llevan `value`. `identifier` incluye `name` y `bindingId`. `clone` y `push_str` incluyen `receiver`. `push_str` y `string_from` contienen el literal en `argument`. `binary` lleva `operator` (`+`, `-`, `*`), `left` y `right`. `borrow` lleva `target` y `mutable`. `dereference` incluye `reference`. Los receptores, destinos y referencias son identificadores con rango propio.
 
-Los paréntesis se omiten del AST y se conserva su rango en la expresión normalizada. Para comparar adaptadores, los nodos reciben `node:1`, `node:2`, etc., en preorden del árbol normalizado. Los bindings se numeran desde `binding:1` en orden de declaración y los bloques desde `scope:1` en preorden, con `scope:main` reservado. El resolvedor analiza el inicializador antes de introducir su binding y rechaza nombres repetidos en el núcleo. Los consumidores tratan estos IDs como opacos. El crate `language` y el paquete `language-web` exponen el AST y los diagnósticos mediante adaptadores distintos. Ver el [AST de referencia](../../examples/contracts/ast-move.json).
+Los paréntesis se omiten y su rango se conserva en la expresión normalizada. Los nodos y ámbitos se numeran desde `node:0` y `scope:0` en preorden, y los bindings desde `binding:0` en orden de declaración. El resolvedor analiza el inicializador antes de introducir su binding. Un identificador no resuelto conserva `bindingId: null` para que rustc produzca el diagnóstico. El motor interpreta el AST después de la aceptación de rustc. Los consumidores tratan las identidades como opacas. Ver el [AST de referencia](../../examples/contracts/ast-move.json).
 
 ## API HTTP v1
 
@@ -50,7 +50,7 @@ Los paréntesis se omiten del AST y se conserva su rango en la expresión normal
 }
 ```
 
-El cliente no elige rutas de archivos, flags de compilador, crates, comandos, imágenes ni edición. El servidor fija edición 2021. La petición no contiene AST autoritativo; el worker Rust del backend vuelve a procesar el texto exacto dentro del contenedor de análisis. ANTLR en el navegador no autoriza el programa. El uso de `syn` en servidor sigue siendo una propuesta por validar; ambos adaptadores se compararán con el corpus común.
+El servidor fija rutas, argumentos, compilador, imagen y edición 2021. La petición transporta el texto exacto. En el job, `syn` y la allowlist producen el AST autoritativo. El navegador usa ANTLR para el análisis local. Ambos adaptadores se comparan con el corpus común.
 
 Respuesta HTTP 200, unión discriminada por `outcome`:
 

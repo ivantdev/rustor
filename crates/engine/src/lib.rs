@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use rustor_contracts::api::AnalyzeRequest;
 use rustor_contracts::ast::{
-    AssignmentTargetKind, ExpressionKind, Program, Statement, StatementKind, TypeName,
+    AssignTarget, Block, Expression, Identifier, PrintPiece, Program, Statement, TypeName,
 };
 use rustor_contracts::diagnostic::Diagnostic;
 use rustor_contracts::limits;
@@ -15,7 +15,7 @@ use rustor_contracts::trace::{
     Allocation, AllocationKind, AllocationState, Binding, BindingState, Compiler, CompilerStatus,
     ExecutionKind, Frame, Loan, LoanState, Scope, Snapshot, Trace, TraceEvent, Value,
 };
-use rustor_contracts::{json_len_within, ContractError, Edition, CONTRACT_VERSION};
+use rustor_contracts::{json_len_within, ContractError, Edition, NodeId, CONTRACT_VERSION};
 
 use eval::{Evaluated, Payload};
 
@@ -88,19 +88,20 @@ pub fn interpret(
         diagnostics: metadata.diagnostics,
         snapshots: Vec::new(),
     };
+    let main = &program.main.body;
     let mut interpreter = Interpreter {
         bytes: json_len_within(&trace, limits::TRACE_BYTES)?,
         trace,
         deadline,
         memory: Memory::default(),
         scope_stack: Vec::new(),
-        last_uses: last_use::collect(&program.main.body),
+        last_uses: last_use::collect(&main.statements),
     };
     interpreter.memory.frames.push(Frame {
         id: MAIN_FRAME.into(),
         name: "main".into(),
     });
-    let entry = interpreter.enter_scope(&program.main.scope_id, program.main.span)?;
+    let entry = interpreter.enter_scope(&main.scope_id.to_string(), main.span)?;
     interpreter.snapshot(
         None,
         vec![
@@ -110,8 +111,8 @@ pub fn interpret(
             entry,
         ],
     )?;
-    interpreter.run(&program.main.body)?;
-    interpreter.exit_scope(program.main.close_span, true)?;
+    interpreter.run(&main.statements)?;
+    interpreter.exit_scope(close_span(main), true)?;
     interpreter.trace.validate()?;
     interpreter.check_deadline()?;
     Ok(interpreter.trace)
@@ -127,16 +128,16 @@ struct Memory {
     stdout: String,
 }
 
-struct Interpreter<'a> {
+struct Interpreter {
     trace: Trace,
     bytes: usize,
     deadline: Instant,
     memory: Memory,
     scope_stack: Vec<usize>,
-    last_uses: HashMap<&'a str, &'a str>,
+    last_uses: HashMap<String, NodeId>,
 }
 
-impl Interpreter<'_> {
+impl Interpreter {
     fn check_deadline(&self) -> Result<()> {
         if Instant::now() >= self.deadline {
             return Err(ModelError::Timeout);
@@ -179,28 +180,24 @@ impl Interpreter<'_> {
     }
 
     fn statement(&mut self, statement: &Statement) -> Result<()> {
-        let span = statement.span;
         let mut events = Vec::new();
-        match &statement.kind {
-            StatementKind::Let {
-                binding_id,
-                name,
-                mutable,
-                annotation,
-                initializer,
-            } => {
-                let value = self.evaluate(initializer)?;
-                if annotation.is_some_and(|annotation| annotation != value.type_name)
-                    || binding_id.is_empty()
+        let (id, span) = match statement {
+            Statement::Let(statement) => {
+                let value = self.evaluate(&statement.initializer)?;
+                let binding_id = statement.binding_id.to_string();
+                if statement
+                    .type_annotation
+                    .as_ref()
+                    .is_some_and(|annotation| annotation.type_name != value.type_name)
                     || self
                         .memory
                         .bindings
                         .iter()
-                        .any(|binding| binding.id == *binding_id || binding.name == *name)
+                        .any(|binding| binding.id == binding_id || binding.name == statement.name)
                 {
                     return Err(discrepancy(
                         "La declaración no coincide con un binding único del AST.",
-                        span,
+                        statement.span,
                     ));
                 }
                 let scope_id = self.memory.scopes[*self.scope_stack.last().expect("ámbito activo")]
@@ -208,73 +205,77 @@ impl Interpreter<'_> {
                     .clone();
                 let index = self.memory.bindings.len();
                 self.memory.bindings.push(Binding {
-                    id: binding_id.clone(),
-                    name: name.clone(),
+                    id: binding_id,
+                    name: statement.name.clone(),
                     type_name: value.type_name,
-                    mutable: *mutable,
+                    mutable: statement.mutable,
                     scope_id,
                     state: BindingState::Live,
                     value: None,
                 });
-                self.store(index, value, true, span, &mut events)?;
+                self.store(index, value, true, statement.span, &mut events)?;
+                (statement.id, statement.span)
             }
-            StatementKind::Assign { target, value } => {
-                let value = self.evaluate(value)?;
-                let reference = match &target.kind {
-                    AssignmentTargetKind::Binding { .. } => None,
-                    AssignmentTargetKind::Dereference {
-                        reference_binding_id,
-                    } => Some(reference_binding_id.as_str()),
+            Statement::Assign(statement) => {
+                let value = self.evaluate(&statement.value)?;
+                let (binding_id, target_span, dereference) = match &statement.target {
+                    AssignTarget::Binding(identifier) => {
+                        (resolved_id(identifier)?, identifier.span, false)
+                    }
+                    AssignTarget::Dereference(target) => {
+                        (resolved_id(&target.reference)?, target.span, true)
+                    }
                 };
-                // An assignment evaluates the RHS before writing the destination.
-                self.finish_loans(&statement.id, reference, &mut events);
-                let index = match &target.kind {
-                    AssignmentTargetKind::Binding { binding_id } => {
-                        let index = self.binding_index(binding_id, target.span)?;
-                        let binding = &self.memory.bindings[index];
-                        if !binding.mutable || binding.type_name.is_reference() {
-                            return Err(discrepancy(
-                                "La asignación requiere un binding mutable del subconjunto.",
-                                target.span,
-                            ));
+                // The value is evaluated before writing the destination.
+                self.finish_loans(
+                    statement.id,
+                    dereference.then_some(binding_id.as_str()),
+                    &mut events,
+                );
+                let index = if dereference {
+                    let index = self.referent(&binding_id, true, target_span)?;
+                    if self.memory.bindings[index].type_name != TypeName::I32 {
+                        return Err(discrepancy(
+                            "Solo se admite escribir i32 mediante una referencia mutable.",
+                            target_span,
+                        ));
+                    }
+                    index
+                } else {
+                    let index = self.binding_index(&binding_id, target_span)?;
+                    let binding = &self.memory.bindings[index];
+                    if !binding.mutable || binding.type_name.is_reference() {
+                        return Err(discrepancy(
+                            "La asignación requiere un binding mutable del subconjunto.",
+                            target_span,
+                        ));
+                    }
+                    self.check_access(&binding_id, true, None, target_span)?;
+                    index
+                };
+                self.store(index, value, false, statement.span, &mut events)?;
+                (statement.id, statement.span)
+            }
+            Statement::Block(block) => {
+                let entry = self.enter_scope(&block.scope_id.to_string(), block.span)?;
+                self.snapshot(Some(block.span), vec![entry])?;
+                self.run(&block.statements)?;
+                return self.exit_scope(close_span(block), false);
+            }
+            Statement::Print(statement) => {
+                let mut text = String::new();
+                for piece in &statement.pieces {
+                    match piece {
+                        PrintPiece::Text { value } => text.push_str(value),
+                        PrintPiece::Argument => {
+                            let argument = statement.argument.as_ref().ok_or(discrepancy(
+                                "El formato de println! requiere un argumento.",
+                                statement.format.span,
+                            ))?;
+                            text.push_str(&self.display(argument)?);
                         }
-                        self.check_access(binding_id, true, None, target.span)?;
-                        index
                     }
-                    AssignmentTargetKind::Dereference {
-                        reference_binding_id,
-                    } => {
-                        let index = self.referent(reference_binding_id, true, target.span)?;
-                        if self.memory.bindings[index].type_name != TypeName::I32 {
-                            return Err(discrepancy(
-                                "Solo se admite escribir i32 mediante una referencia mutable.",
-                                target.span,
-                            ));
-                        }
-                        index
-                    }
-                };
-                self.store(index, value, false, span, &mut events)?;
-            }
-            StatementKind::Block {
-                scope_id,
-                close_span,
-                body,
-            } => {
-                let entry = self.enter_scope(scope_id, span)?;
-                self.snapshot(Some(span), vec![entry])?;
-                self.run(body)?;
-                return self.exit_scope(*close_span, false);
-            }
-            StatementKind::Print { format, argument } => {
-                let format = self.literal(format)?;
-                let mut text = match argument {
-                    Some(argument) if format == "{}" => self.display(argument)?,
-                    None => eval::unescape_format(format, span)?,
-                    Some(_) => {
-                        return Err(discrepancy("El formato con argumento debe ser {}.", span))
-                    }
-                };
+                }
                 text.push('\n');
                 if text.len() > limits::DIDACTIC_STDOUT_BYTES - self.memory.stdout.len() {
                     return Err(ModelError::Limit("tamaño de stdout didáctico"));
@@ -284,10 +285,14 @@ impl Interpreter<'_> {
                     message: "Se añade una línea a la salida.".into(),
                     text,
                 });
+                (statement.id, statement.span)
             }
-            StatementKind::Expression { expression } => self.discard(expression, &mut events)?,
-        }
-        self.finish_loans(&statement.id, None, &mut events);
+            Statement::Expression(statement) => {
+                self.discard(&statement.expression, &mut events)?;
+                (statement.id, statement.span)
+            }
+        };
+        self.finish_loans(id, None, &mut events);
         self.snapshot(Some(span), events)
     }
 
@@ -550,7 +555,12 @@ impl Interpreter<'_> {
         Ok(())
     }
 
-    fn finish_loans(&mut self, statement: &str, keep: Option<&str>, events: &mut Vec<TraceEvent>) {
+    fn finish_loans(
+        &mut self,
+        statement: NodeId,
+        keep: Option<&str>,
+        events: &mut Vec<TraceEvent>,
+    ) {
         for loan in &mut self.memory.loans {
             let reference = loan.reference_binding_id.as_str();
             if loan.state == LoanState::Active
@@ -573,21 +583,12 @@ impl Interpreter<'_> {
         });
     }
 
-    fn discard(
-        &mut self,
-        expression: &rustor_contracts::ast::Expression,
-        events: &mut Vec<TraceEvent>,
-    ) -> Result<()> {
-        use ExpressionKind::PushStr;
-        if let PushStr {
-            binding_id,
-            argument,
-        } = &expression.kind
-        {
-            let span = expression.span;
-            let argument = self.literal(argument)?;
-            let binding = self.live_binding(binding_id, span)?;
-            self.check_access(binding_id, true, None, span)?;
+    fn discard(&mut self, expression: &Expression, events: &mut Vec<TraceEvent>) -> Result<()> {
+        if let Expression::PushStr(operation) = expression {
+            let span = operation.span;
+            let binding_id = resolved_id(&operation.receiver)?;
+            let binding = self.live_binding(&binding_id, span)?;
+            self.check_access(&binding_id, true, None, span)?;
             match binding.value.as_ref() {
                 Some(Value::String { allocation_id }) if binding.mutable => {
                     let allocation_id = allocation_id.clone();
@@ -596,10 +597,10 @@ impl Interpreter<'_> {
                         .content
                         .as_mut()
                         .expect("String asignado")
-                        .push_str(argument);
+                        .push_str(&operation.argument.value);
                     events.push(TraceEvent::Write {
                         message: format!("Se añade texto al String de {name}."),
-                        binding_id: binding_id.clone(),
+                        binding_id,
                     });
                     return Ok(());
                 }
@@ -616,23 +617,37 @@ impl Interpreter<'_> {
                 from,
                 allocation_id,
             } => {
-                let index = self.binding_index(&from, expression.span)?;
+                let index = self.binding_index(&from, expression.span())?;
                 self.memory.bindings[index].state = BindingState::Moved;
                 self.memory.bindings[index].value = None;
                 events.push(TraceEvent::Drop {
                     message: "Se descarta el String consumido por la instrucción.".into(),
                     binding_id: from,
                 });
-                self.free(allocation_id, expression.span, events)?;
+                self.free(allocation_id, expression.span(), events)?;
             }
             Payload::Borrow { .. } => {
                 return Err(discrepancy(
                     "Un préstamo debe inicializar una referencia directa.",
-                    expression.span,
+                    expression.span(),
                 ))
             }
             Payload::Scalar { .. } | Payload::FreshString { .. } => {}
         }
         Ok(())
     }
+}
+
+fn resolved_id(identifier: &Identifier) -> Result<String> {
+    identifier
+        .binding_id
+        .map(|id| id.to_string())
+        .ok_or(discrepancy(
+            "El identificador no tiene un binding resuelto.",
+            identifier.span,
+        ))
+}
+
+fn close_span(block: &Block) -> Span {
+    Span::new(block.span.end.saturating_sub(1), block.span.end)
 }

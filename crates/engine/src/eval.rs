@@ -1,8 +1,8 @@
-use rustor_contracts::ast::{BinaryOperator, BindingId, Expression, ExpressionKind, TypeName};
+use rustor_contracts::ast::{BinaryOperator, Expression, TypeName};
 use rustor_contracts::source::Span;
-use rustor_contracts::trace::{AllocationState, LoanState, Value};
+use rustor_contracts::trace::{AllocationState, BindingId, LoanState, Value};
 
-use crate::{discrepancy, Interpreter, Result};
+use crate::{discrepancy, resolved_id, Interpreter, Result};
 
 pub(super) struct Evaluated {
     pub type_name: TypeName,
@@ -44,26 +44,28 @@ impl Evaluated {
     }
 }
 
-impl Interpreter<'_> {
+impl Interpreter {
     pub(super) fn evaluate(&self, expression: &Expression) -> Result<Evaluated> {
-        use ExpressionKind::*;
-        let span = expression.span;
-        match &expression.kind {
-            Integer { value } => Ok(Evaluated::scalar(
+        let span = expression.span();
+        match expression {
+            Expression::Integer(node) => Ok(Evaluated::scalar(
                 TypeName::I32,
-                Value::I32 { value: *value },
+                Value::I32 { value: node.value },
                 None,
             )),
-            Boolean { value } => Ok(Evaluated::scalar(
+            Expression::Boolean(node) => Ok(Evaluated::scalar(
                 TypeName::Bool,
-                Value::Bool { value: *value },
+                Value::Bool { value: node.value },
                 None,
             )),
-            StringFrom { argument } => Ok(Evaluated::string(self.literal(argument)?.into(), None)),
-            Identifier { binding_id } => {
-                let binding = self.live_binding(binding_id, span)?;
+            Expression::StringFrom(node) => {
+                Ok(Evaluated::string(node.argument.value.clone(), None))
+            }
+            Expression::Identifier(identifier) => {
+                let binding_id = resolved_id(identifier)?;
+                let binding = self.live_binding(&binding_id, span)?;
                 self.check_access(
-                    binding_id,
+                    &binding_id,
                     binding.type_name == TypeName::String,
                     None,
                     span,
@@ -73,12 +75,12 @@ impl Interpreter<'_> {
                     Value::I32 { .. } | Value::Bool { .. } => Ok(Evaluated::scalar(
                         binding.type_name,
                         value.clone(),
-                        Some(binding.id.clone()),
+                        Some(binding_id),
                     )),
                     Value::String { allocation_id } => Ok(Evaluated {
                         type_name: TypeName::String,
                         payload: Payload::Transfer {
-                            from: binding_id.clone(),
+                            from: binding_id,
                             allocation_id: allocation_id.clone(),
                         },
                     }),
@@ -88,14 +90,10 @@ impl Interpreter<'_> {
                     )),
                 }
             }
-            Binary {
-                operator,
-                left,
-                right,
-            } => {
-                let left = self.integer(left)?;
-                let right = self.integer(right)?;
-                let value = match operator {
+            Expression::Binary(node) => {
+                let left = self.integer(&node.left)?;
+                let right = self.integer(&node.right)?;
+                let value = match node.operator {
                     BinaryOperator::Add => left.checked_add(right),
                     BinaryOperator::Subtract => left.checked_sub(right),
                     BinaryOperator::Multiply => left.checked_mul(right),
@@ -106,44 +104,41 @@ impl Interpreter<'_> {
                 ))?;
                 Ok(Evaluated::scalar(TypeName::I32, Value::I32 { value }, None))
             }
-            Clone { binding_id } => {
-                let binding = self.live_binding(binding_id, span)?;
-                self.check_access(binding_id, false, None, span)?;
+            Expression::Clone(node) => {
+                let binding_id = resolved_id(&node.receiver)?;
+                let binding = self.live_binding(&binding_id, span)?;
+                self.check_access(&binding_id, false, None, span)?;
                 let Some(Value::String { allocation_id }) = &binding.value else {
                     return Err(discrepancy("clone requiere un binding String.", span));
                 };
                 Ok(Evaluated::string(
                     self.content(allocation_id, span)?.into(),
-                    Some(binding_id.clone()),
+                    Some(binding_id),
                 ))
             }
-            Borrow {
-                target_binding_id,
-                mutable,
-            } => {
-                let target = self.live_binding(target_binding_id, span)?;
+            Expression::Borrow(node) => {
+                let target_id = resolved_id(&node.target)?;
+                let target = self.live_binding(&target_id, span)?;
                 let type_name = target
                     .type_name
-                    .reference(*mutable)
-                    .filter(|_| !mutable || target.mutable)
+                    .reference_to(node.mutable)
+                    .filter(|_| !node.mutable || target.mutable)
                     .ok_or(discrepancy(
                         "El destino del préstamo no pertenece al subconjunto.",
                         span,
                     ))?;
-                self.check_access(target_binding_id, *mutable, None, span)?;
+                self.check_access(&target_id, node.mutable, None, span)?;
                 Ok(Evaluated {
                     type_name,
                     payload: Payload::Borrow {
-                        target: target_binding_id.clone(),
-                        mutable: *mutable,
+                        target: target_id,
+                        mutable: node.mutable,
                     },
                 })
             }
-            Dereference {
-                reference_binding_id,
-            } => {
-                let binding =
-                    &self.memory.bindings[self.referent(reference_binding_id, false, span)?];
+            Expression::Dereference(node) => {
+                let reference_id = resolved_id(&node.reference)?;
+                let binding = &self.memory.bindings[self.referent(&reference_id, false, span)?];
                 match binding.value.as_ref() {
                     Some(value @ (Value::I32 { .. } | Value::Bool { .. })) => {
                         Ok(Evaluated::scalar(
@@ -158,8 +153,10 @@ impl Interpreter<'_> {
                     )),
                 }
             }
-            PushStr { .. } => Err(discrepancy("push_str se admite como instrucción.", span)),
-            StringLiteral { .. } => Err(discrepancy(
+            Expression::PushStr(_) => {
+                Err(discrepancy("push_str se admite como instrucción.", span))
+            }
+            Expression::StringLiteral(_) => Err(discrepancy(
                 "El literal de cadena debe ser argumento de una operación admitida.",
                 span,
             )),
@@ -174,17 +171,7 @@ impl Interpreter<'_> {
             } => Ok(value),
             _ => Err(discrepancy(
                 "La operación requiere un operando i32.",
-                expression.span,
-            )),
-        }
-    }
-
-    pub(super) fn literal<'a>(&self, expression: &'a Expression) -> Result<&'a str> {
-        match &expression.kind {
-            ExpressionKind::StringLiteral { value } => Ok(value),
-            _ => Err(discrepancy(
-                "Se esperaba un literal de cadena.",
-                expression.span,
+                expression.span(),
             )),
         }
     }
@@ -252,13 +239,14 @@ impl Interpreter<'_> {
     }
 
     pub(super) fn display(&self, expression: &Expression) -> Result<String> {
-        let span = expression.span;
-        match &expression.kind {
-            ExpressionKind::Identifier { binding_id } => {
-                let binding = self.live_binding(binding_id, span)?;
-                self.check_access(binding_id, false, None, span)?;
+        let span = expression.span();
+        match expression {
+            Expression::Identifier(identifier) => {
+                let binding_id = resolved_id(identifier)?;
+                let binding = self.live_binding(&binding_id, span)?;
+                self.check_access(&binding_id, false, None, span)?;
                 let value = if binding.type_name.is_reference() {
-                    self.memory.bindings[self.referent(binding_id, false, span)?]
+                    self.memory.bindings[self.referent(&binding_id, false, span)?]
                         .value
                         .as_ref()
                 } else {
@@ -266,14 +254,12 @@ impl Interpreter<'_> {
                 };
                 self.display_value(value.expect("binding vivo"), span)
             }
-            ExpressionKind::Dereference {
-                reference_binding_id,
-            } => {
-                let binding =
-                    &self.memory.bindings[self.referent(reference_binding_id, false, span)?];
+            Expression::Dereference(node) => {
+                let reference_id = resolved_id(&node.reference)?;
+                let binding = &self.memory.bindings[self.referent(&reference_id, false, span)?];
                 self.display_value(binding.value.as_ref().expect("binding vivo"), span)
             }
-            ExpressionKind::StringLiteral { value } => Ok(value.clone()),
+            Expression::StringLiteral(literal) => Ok(literal.value.clone()),
             _ => match self.evaluate(expression)?.payload {
                 Payload::Scalar { value, .. } => self.display_value(&value, span),
                 Payload::FreshString { content, .. } => Ok(content),
@@ -295,19 +281,4 @@ impl Interpreter<'_> {
             }
         }
     }
-}
-
-pub(super) fn unescape_format(format: &str, span: Span) -> Result<String> {
-    let mut output = String::new();
-    let mut characters = format.chars();
-    while let Some(character) = characters.next() {
-        if matches!(character, '{' | '}') && characters.next() != Some(character) {
-            return Err(discrepancy(
-                "El literal de println! contiene un marcador de formato no admitido.",
-                span,
-            ));
-        }
-        output.push(character);
-    }
-    Ok(output)
 }

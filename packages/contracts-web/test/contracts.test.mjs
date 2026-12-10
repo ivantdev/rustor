@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { isAnalyzeRequest, isDiagnostic, isProgram, readAnalyzeResponse, readTrace } from '@rustor/contracts-web';
 
 async function fixture(path) {
   return JSON.parse(await readFile(new URL(`../../../${path}`, import.meta.url), 'utf8'));
 }
 
-const [request, ast, diagnostic, trace] = await Promise.all([
+const [request, { ast }, diagnostic, trace] = await Promise.all([
   fixture('examples/contracts/request-move.json'),
-  fixture('examples/contracts/ast-move.json'),
+  fixture('examples/language/t02-move-string-multilinea/expected.json'),
   fixture('examples/contracts/diagnostic-move.json'),
   fixture('docs/arquitectura/ejemplos/traza-move.json'),
 ]);
@@ -36,7 +36,7 @@ test('rejects unknown fields and kinds, malformed ranges and tampered hashes', a
   assert.equal(isAnalyzeRequest({ ...request, clientRevision: 2 ** 53 }), false);
   assert.equal(isAnalyzeRequest({ ...request, source: '\ud800' }), false);
   const badAst = structuredClone(ast);
-  badAst.main.body[0].initializer.kind = 'other';
+  badAst.main.body.statements[0].initializer.kind = 'other';
   assert.equal(isProgram(badAst, request.source), false);
   assert.equal(isDiagnostic({ ...diagnostic, span: { start: 10, end: 9 } }, request.source), false);
   const unicodeDiagnostic = { ...diagnostic, related: [] };

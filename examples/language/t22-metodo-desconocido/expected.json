@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_method",
+      "message": "El método `len` no se admite en esta forma.",
+      "explanation": "Solo se admiten `x.clone()` sin argumentos y `x.push_str(\"...\")` con un literal, sobre una variable.",
+      "span": {
+        "start": 55,
+        "end": 62
+      },
+      "related": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado del desarrollo.** El rol B aporta los contratos, el motor didáctico, la API, el runner privado y el ensamblaje del job. Las pruebas locales del backend usan fixtures y dobles declarados. El parser, el adaptador de producción de rustc, la web y la validación con la imagen Podman se siguen en el [tablero](docs/specs/tareas.md). El plan contempla siete días y ocho horas humanas por integrante.
+**Estado del desarrollo.** Los roles A y B comparten el AST para el parser Rust, el Visitor ANTLR y el motor didáctico. El binario `rustor-job` enlaza el parser, el adaptador de `rustc` y el motor. El [tablero](docs/specs/tareas.md) registra las pruebas locales y la integración con la web y la imagen Podman del rol C. El plan contempla siete días y ocho horas humanas por integrante.
 
 ## Verificación local del backend
 
@@ -18,7 +18,14 @@ pnpm build:web
 pnpm test:web
 ```
 
-Después de editar los tipos Rust, ejecutar `pnpm contracts:generate` para regenerar el esquema, los tipos y los validadores del paquete `@rustor/contracts-web`. `pnpm test:web` comprueba ese paquete. Los requisitos para arrancar API y runner y enlazar los adaptadores reales están en [operación del backend](docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
+Después de editar los tipos Rust, ejecutar `pnpm contracts:generate` para regenerar los esquemas, tipos y validadores de `@rustor/contracts-web`. `pnpm test:web` comprueba los contratos y el corpus de paridad ANTLR/syn. Con Java 21 se puede verificar la generación de ANTLR con estos comandos.
+
+```sh
+pnpm --filter @rustor/language-web fetch:antlr
+pnpm --filter @rustor/language-web check:generated
+```
+
+Los requisitos para arrancar la API y preparar la imagen con el worker están en [operación del backend](docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
 
 ## Decisiones acordadas
 
@@ -27,7 +34,7 @@ Después de editar los tipos Rust, ejecutar `pnpm contracts:generate` para regen
 - React + Vite, CodeMirror y React Flow para la interfaz.
 - ANTLR 4.13.2, destino TypeScript, con lexer, parser y Visitor.
 - Axum + Tokio para API y orquestación; Serde + Schemars para contratos y tipos web generados.
-- Parser autoritativo Rust: `syn` propuesto, pendiente de validar frente al Visitor ANTLR del navegador.
+- Parser autoritativo Rust con `syn` y AST contrastado con el Visitor ANTLR mediante el corpus común.
 - API en contenedor Podman; runner privado en el host y un contenedor efímero acotado por análisis.
 - `rustc` estable en un runner aislado para validar compilación y obtener diagnósticos reales.
 - Motor didáctico propio en backend para generar la traza del subconjunto admitido.

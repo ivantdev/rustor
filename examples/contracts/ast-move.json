@@ -1,49 +1,127 @@
 {
-  "kind": "program",
-  "id": "node:1",
-  "span": { "start": 0, "end": 65 },
-  "main": {
-    "kind": "main",
-    "id": "node:2",
-    "span": { "start": 0, "end": 65 },
-    "scopeId": "scope:main",
-    "closeSpan": { "start": 64, "end": 65 },
-    "body": [
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 58
+    },
+    "scopes": [
       {
-        "kind": "let",
-        "id": "node:3",
-        "span": { "start": 16, "end": 46 },
-        "bindingId": "binding:1",
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 57
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
         "name": "s1",
-        "type": null,
         "mutable": false,
-        "initializer": {
-          "kind": "string_from",
-          "id": "node:4",
-          "span": { "start": 25, "end": 45 },
-          "argument": {
-            "kind": "string_literal",
-            "id": "node:5",
-            "span": { "start": 38, "end": 44 },
-            "value": "hola"
-          }
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 16,
+          "end": 18
         }
       },
       {
-        "kind": "let",
-        "id": "node:6",
-        "span": { "start": 51, "end": 63 },
-        "bindingId": "binding:2",
+        "id": "binding:1",
         "name": "s2",
-        "type": null,
         "mutable": false,
-        "initializer": {
-          "kind": "identifier",
-          "id": "node:7",
-          "span": { "start": 60, "end": 62 },
-          "bindingId": "binding:1"
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:6",
+        "span": {
+          "start": 47,
+          "end": 49
         }
       }
-    ]
-  }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 57
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 57
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 12,
+              "end": 42
+            },
+            "bindingId": "binding:0",
+            "name": "s1",
+            "nameSpan": {
+              "start": 16,
+              "end": 18
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "string_from",
+              "id": "node:4",
+              "span": {
+                "start": 21,
+                "end": 41
+              },
+              "argument": {
+                "id": "node:5",
+                "span": {
+                  "start": 34,
+                  "end": 40
+                },
+                "value": "hola"
+              }
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:6",
+            "span": {
+              "start": 43,
+              "end": 55
+            },
+            "bindingId": "binding:1",
+            "name": "s2",
+            "nameSpan": {
+              "start": 47,
+              "end": 49
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "identifier",
+              "id": "node:7",
+              "span": {
+                "start": 52,
+                "end": 54
+              },
+              "name": "s1",
+              "bindingId": "binding:0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
 }

@@ -3,19 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "JSON Schema, tipos TypeScript generados y validación Ajv del contrato 0.1 de Rustor",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./schema.json": "./generated/contract.schema.json"
+    ".": "./src/index.ts",
+    "./validate": "./src/validate.ts",
+    "./schema.json": "./generated/contract.schema.json",
+    "./generated/*": "./generated/*"
   },
   "scripts": {
-    "generate": "node scripts/generate.mjs",
-    "check": "tsc --noEmit",
-    "build": "tsc",
-    "test": "pnpm build && node --test test/*.test.mjs"
+    "generate": "node scripts/generate.mjs && node scripts/generate-types.mjs",
+    "check:generated": "node scripts/generate.mjs --check && node scripts/generate-types.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
   },
   "devDependencies": {
-    "ajv": "8.20.0",
-    "json-schema-to-typescript": "15.0.4",
-    "typescript": "5.9.3"
+    "@types/node": "22.19.7",
+    "json-schema-to-typescript": "16.0.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }

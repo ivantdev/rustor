@@ -1,3 +1,4 @@
+mod adapters;
 mod profile;
 
 use std::io::{self, Read, Write};
@@ -12,6 +13,9 @@ use rustor_runner_protocol::{
     remaining, unix_millis, ProfileProbe, Versions, WorkerFailure, WorkerRequest, WorkerResult,
     REQUEST_BYTES,
 };
+
+pub use adapters::SynLanguage;
+pub use rustor_contracts::analysis::GRAMMAR_REVISION;
 
 pub enum ParseResult {
     Supported(Box<Program>),

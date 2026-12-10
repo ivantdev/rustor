@@ -1,73 +1,59 @@
 use std::collections::HashMap;
 
-use rustor_contracts::ast::{
-    AssignmentTargetKind, Expression, ExpressionKind, Statement, StatementKind,
-};
+use rustor_contracts::ast::{AssignTarget, Expression, Identifier, Statement};
+use rustor_contracts::NodeId;
 
-pub(super) fn collect(statements: &[Statement]) -> HashMap<&str, &str> {
+pub(super) fn collect(statements: &[Statement]) -> HashMap<String, NodeId> {
     let mut last = HashMap::new();
     collect_statements(statements, &mut last);
     last
 }
 
-fn collect_statements<'a>(statements: &'a [Statement], last: &mut HashMap<&'a str, &'a str>) {
+fn collect_statements(statements: &[Statement], last: &mut HashMap<String, NodeId>) {
     for statement in statements {
-        let id = statement.id.as_str();
-        match &statement.kind {
-            StatementKind::Let { initializer, .. } => collect_expression(initializer, id, last),
-            StatementKind::Assign { target, value } => {
-                collect_expression(value, id, last);
-                if let AssignmentTargetKind::Dereference {
-                    reference_binding_id,
-                } = &target.kind
-                {
-                    last.insert(reference_binding_id, id);
+        match statement {
+            Statement::Let(node) => collect_expression(&node.initializer, node.id, last),
+            Statement::Assign(node) => {
+                collect_expression(&node.value, node.id, last);
+                if let AssignTarget::Dereference(target) = &node.target {
+                    record(&target.reference, node.id, last);
                 }
             }
-            StatementKind::Block { body, .. } => collect_statements(body, last),
-            StatementKind::Print { format, argument } => {
-                collect_expression(format, id, last);
-                if let Some(argument) = argument {
-                    collect_expression(argument, id, last);
+            Statement::Block(block) => collect_statements(&block.statements, last),
+            Statement::Print(node) => {
+                if let Some(argument) = &node.argument {
+                    collect_expression(argument, node.id, last);
                 }
             }
-            StatementKind::Expression { expression } => collect_expression(expression, id, last),
+            Statement::Expression(node) => collect_expression(&node.expression, node.id, last),
         }
     }
 }
 
-fn collect_expression<'a>(
-    expression: &'a Expression,
-    statement: &'a str,
-    last: &mut HashMap<&'a str, &'a str>,
+fn collect_expression(
+    expression: &Expression,
+    statement: NodeId,
+    last: &mut HashMap<String, NodeId>,
 ) {
-    use ExpressionKind::*;
-    match &expression.kind {
-        Identifier { binding_id } | Clone { binding_id } => {
-            last.insert(binding_id, statement);
+    match expression {
+        Expression::Identifier(identifier) => record(identifier, statement, last),
+        Expression::Clone(node) => record(&node.receiver, statement, last),
+        Expression::Dereference(node) => record(&node.reference, statement, last),
+        Expression::Borrow(node) => record(&node.target, statement, last),
+        Expression::Binary(node) => {
+            collect_expression(&node.left, statement, last);
+            collect_expression(&node.right, statement, last);
         }
-        Dereference {
-            reference_binding_id,
-        } => {
-            last.insert(reference_binding_id, statement);
-        }
-        Borrow {
-            target_binding_id, ..
-        } => {
-            last.insert(target_binding_id, statement);
-        }
-        Binary { left, right, .. } => {
-            collect_expression(left, statement, last);
-            collect_expression(right, statement, last);
-        }
-        PushStr {
-            binding_id,
-            argument,
-        } => {
-            last.insert(binding_id, statement);
-            collect_expression(argument, statement, last);
-        }
-        StringFrom { argument } => collect_expression(argument, statement, last),
-        Integer { .. } | Boolean { .. } | StringLiteral { .. } => {}
+        Expression::PushStr(node) => record(&node.receiver, statement, last),
+        Expression::StringFrom(_)
+        | Expression::Integer(_)
+        | Expression::Boolean(_)
+        | Expression::StringLiteral(_) => {}
+    }
+}
+
+fn record(identifier: &Identifier, statement: NodeId, last: &mut HashMap<String, NodeId>) {
+    if let Some(id) = identifier.binding_id {
+        last.insert(id.to_string(), statement);
     }
 }

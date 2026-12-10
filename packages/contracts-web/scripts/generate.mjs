@@ -19,7 +19,8 @@ try {
   });
   const schemaText = await readFile(join(temp, 'contract.schema.json'), 'utf8');
   const schema = JSON.parse(schemaText);
-  const limits = JSON.parse(await readFile(join(temp, 'limits.json'), 'utf8'));
+  const backendLimits = await readFile(join(temp, 'backend-limits.json'), 'utf8');
+  const limits = JSON.parse(backendLimits);
   const types = await compile(schema, 'ContractTypes', {
     bannerComment: '// Generado por pnpm contracts:generate.',
     additionalProperties: false,
@@ -39,6 +40,10 @@ try {
   }
   const outputs = {
     'contract.schema.json': schemaText,
+    'backend-limits.json': backendLimits,
+    'language.schema.json': await readFile(join(temp, 'language.schema.json'), 'utf8'),
+    'limits.json': await readFile(join(temp, 'limits.json'), 'utf8'),
+    'subset-catalog.json': await readFile(join(temp, 'subset-catalog.json'), 'utf8'),
     'types.d.ts': types,
     'validators.js': `// Generado por pnpm contracts:generate.\n${validators.trimEnd()}\n`,
     'validators.d.ts': `${declarations.join('\n')}\n`,

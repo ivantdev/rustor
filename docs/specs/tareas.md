@@ -25,8 +25,8 @@ En `Agente y evidencia`, registrar nombre del editor, revisión/commit probado, 
 | C3 | C | [S06: Web](006-web-y-reproduccion/spec.md) | C1, A2-CORE, B1-CORE | S06-AC05, S06-AC06, S06-AC07 | pendiente | — |
 | C4-MOVE | C; revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE | S04-AC04 | pendiente | — |
 | C4-CORE | C; revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | C4-MOVE | S04-AC05, S04-AC06, S04-AC08 | pendiente | — |
-| I1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | G1, A1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE, C1, C4-MOVE | S07-AC01, S07-AC02 | pendiente | — |
-| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | pendiente | — |
+| I1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | G1, A1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE, C1, C4-MOVE | S07-AC01, S07-AC02 | en_curso | Codex. [Integración local de A y B](#integración-local-de-a-y-b). Pendientes C1 y C4-MOVE. |
+| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | en_curso | Codex. Corpus A+B verificado. Quedan las comprobaciones de replay, aislamiento y ciclo de vida reales. |
 | E1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I2 | S07-AC05, S07-AC06 | pendiente | — |
 
 ## Fronteras de integración
@@ -79,6 +79,14 @@ Las comprobaciones técnicas de esta entrega corresponden al árbol local de `co
 
 - **S05-AC05.** `cargo test -p rustor-engine --test memory` comprobó dos préstamos compartidos al binding `String` y escritura de `i32` por referencia mutable. La salida coincidió con la del fixture compilado con Rust 1.98.1. [Fixture de préstamos](../../examples/engine/borrows.rs).
 - **S05-AC06.** El fixture comprobó `borrow_end` tras `print` sin liberar el `String`; también comprobó el fin del préstamo entre el lado derecho y la escritura en una misma asignación. `cargo test -p rustor-job --test pipeline` obtuvo E0499 y E0502 de rustc para los negativos confiables. El job devolvió etapa `compile`. Los tests usan un doble del parser. [Prueba de pipeline](../../crates/job/tests/pipeline.rs), [negativo mutable](../../examples/engine/overlapping-mut.rs), [negativo mixto](../../examples/engine/overlapping-shared.rs).
+
+### Integración local de A y B
+
+Codex integró `codex/a-lenguaje` (`9820d71`) y `codex/rol-b` (`0958473`) en `codex/integracion-a-b`. El worker consume el AST compartido por `syn` y el Visitor ANTLR. La API y las trazas conservan el contrato público `0.1`.
+
+- **S07-AC01, tramo A+B.** `cargo test --workspace --locked --offline` probó move por HTTP y socket Unix con un runtime de test que llama al parser, `rustc 1.98.1` y motor de producción. Comprobó cinco pasos, hash, revisión y versiones. El caso de uso tras move devolvió `compile` y E0382. [Prueba HTTP](../../crates/api/tests/transport.rs), [pipeline](../../crates/job/tests/pipeline.rs).
+- **S07-AC03, corpus A+B.** `pnpm test:web` pasó 200 pruebas. El caso de U+00A0 sigue omitido por la divergencia documentada fuera del subconjunto. `pnpm --filter @rustor/language-web check:generated` comprobó la regeneración con ANTLR 4.13.2 y Java 21. `pnpm contracts:check`, `pnpm check:web` y `pnpm build:web` pasaron. La suite Rust pasó 78 pruebas e incluyó diagnósticos E0382, E0499 y E0502, límites del modelo y fuente exacta con Unicode y CRLF. [Paridad](../../packages/language-web/test/parity.test.ts), [memoria](../../crates/engine/tests/memory.rs).
+- **Pendiente.** El replay del rol C y el despliegue con la imagen Podman deben demostrar S07-AC02 y S07-AC04. El cierre de S07-AC01 y S07-AC03 requiere las pruebas integradas de C. Las revisiones cruzadas siguen en el tablero.
 
 Añadir bajo este encabezado una entrada cuando haya trabajo real, usando el formato siguiente. No crear una entrada que afirme ejecución durante esta preparación documental.
 

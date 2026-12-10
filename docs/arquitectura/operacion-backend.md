@@ -23,7 +23,7 @@ Cada análisis ocurre en un contenedor separado de la API; no comparte pod, red,
 ## Qué se ejecuta en el trabajo
 
 1. Un worker Rust recibe una petición JSON acotada por stdin, conserva los bytes de fuente y calcula su hash.
-2. Analiza con el parser Rust propuesto (`syn`), construye nuestro AST y aplica allowlist. No se confía en el análisis del navegador.
+2. Analiza con el adaptador Rust de `syn`, construye el AST compartido y aplica la allowlist.
 3. Escribe únicamente `/work/main.rs` y llama a `rustc` con argumentos fijos como array, sin shell: edición 2021, metadata, diagnósticos JSON y salida bajo `/work`.
 4. Si compila, el motor Rust genera snapshots completos; si falla, se devuelven diagnósticos, no una traza válida.
 5. El runner recoge salida limitada, registra resultado y elimina contenedor y recursos temporales.
@@ -107,11 +107,11 @@ El job recibe por stdin una trama con `request`, `jobId` y `deadlineUnixMs`. Su 
 
 Construir la API y el runner con `cargo build --workspace --locked`. Ejecutar las pruebas de [bootstrap](../../README.md#verificación-local-del-backend) con permiso para abrir sockets Unix y TCP en loopback.
 
-- **Lenguaje y compilación.** Los adaptadores de A implementan `Language` y `Compiler` de `rustor_job`. El binario de la imagen enlaza ambos y despacha `Job::serve` con `probe` o `analyze`. `probe` comprueba los controles efectivos y analiza un `main` vacío con los adaptadores reales antes de informar versiones. `analyze` verifica el perfil antes de leer la fuente y ejecuta parseo, compilación y modelo con sus respectivos plazos. Los adaptadores reciben la fuente exacta y el deadline de la fase. El compilador distingue diagnósticos, límites, timeout e indisponibilidad.
-- **Imagen y servicio del runner.** C instala el binario enlazado como `/usr/local/bin/rustor-job` y prepara el sysroot en la imagen. `RUSTOR_JOB_IMAGE` apunta al digest local de la imagen de la plataforma. Ejecutar `target/debug/rustor-runner` bajo la cuenta rootless dedicada con `RUSTOR_RUNNER_SOCKET` apuntando a una ruta absoluta dentro de un directorio propio (por ejemplo, modo `0750`). El runner crea el socket con modo `0660`. Mantener una instancia por cuenta y almacenamiento Podman.
+- **Lenguaje y compilación.** El binario `rustor-job` enlaza `rustor-language`, `rustor-compiler` y `rustor-engine`. `probe` comprueba los controles efectivos y analiza un `main` vacío con los adaptadores reales antes de informar versiones. `analyze` verifica el perfil antes de leer la fuente y ejecuta parseo, compilación y modelo con sus respectivos plazos. El adaptador de compilación escribe y elimina los artefactos en `/work` y distingue diagnósticos, límites, timeout e indisponibilidad.
+- **Imagen y servicio del runner.** La imagen instala `rustor-job` como `/usr/local/bin/rustor-job` y contiene el sysroot de la toolchain fijada. `RUSTOR_RUSTC` permite que la configuración de la imagen indique la ruta absoluta al compilador real. Por defecto se usa `/usr/local/bin/rustc`. `RUSTOR_JOB_IMAGE` apunta al digest local de la imagen de la plataforma. Ejecutar `target/debug/rustor-runner` bajo la cuenta rootless dedicada con `RUSTOR_RUNNER_SOCKET` apuntando a una ruta absoluta dentro de un directorio propio (por ejemplo, modo `0750`). El runner crea el socket con modo `0660`. Mantener una instancia por cuenta y almacenamiento Podman.
 - **API.** Ejecutar `target/debug/rustor-api` con `RUSTOR_RUNNER_SOCKET` apuntando al mismo socket. `RUSTOR_API_ADDR` vale `127.0.0.1:3000` por defecto. La integración con el contenedor y el proxy define la dirección de escucha adecuada. `curl -i http://127.0.0.1:3000/api/v1/health` muestra si el runner e imagen están disponibles.
 
-La API y el runner pueden arrancar cuando falta la imagen o Podman. En ese estado `/api/v1/health` y una petición válida a `/api/v1/analyze` responden 503. Las pruebas de sockets usan dobles bajo `tests/`. La comprobación con Podman, la imagen y los adaptadores reales se registra en C4 e I1/I2.
+La API y el runner pueden arrancar cuando falta la imagen o Podman. En ese estado `/api/v1/health` y una petición válida a `/api/v1/analyze` responden 503. Las pruebas de sockets incluyen un runtime de test que enlaza los tres adaptadores reales para fixtures de move y uso tras move. La comprobación del ciclo de vida con la imagen Podman se registra en C4 e I1/I2.
 
 ## Publicación y privacidad
 

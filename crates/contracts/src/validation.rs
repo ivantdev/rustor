@@ -4,10 +4,13 @@ use std::io::{self, Write};
 
 use serde::Serialize;
 
-use crate::ast::{Expression, ExpressionKind, Program, Statement, StatementKind, TypeName};
+use crate::ast::{Program, TypeName};
 use crate::limits;
-use crate::source::{source_sha256, SourceOffsets, Span};
-use crate::trace::{AllocationState, BindingState, LoanState, Snapshot, Trace, TraceEvent, Value};
+use crate::positions::SourceIndex;
+use crate::source::source_sha256;
+use crate::trace::{
+    AllocationState, Binding, BindingState, Loan, LoanState, Snapshot, Trace, TraceEvent, Value,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ContractError {
@@ -65,87 +68,8 @@ impl Program {
         if source.len() > limits::SOURCE_BYTES {
             return Err(ContractError::Limit("tamaño de la fuente"));
         }
-        let mut validator = AstSpans {
-            offsets: SourceOffsets::new(source),
-            ids: HashSet::new(),
-        };
-        validator.node(&self.id, self.span, 1)?;
-        validator.node(&self.main.id, self.main.span, 2)?;
-        validator.span(self.main.close_span)?;
-        for statement in &self.main.body {
-            validator.statement(statement, 3)?;
-        }
-        Ok(())
-    }
-}
-
-struct AstSpans<'a> {
-    offsets: SourceOffsets,
-    ids: HashSet<&'a str>,
-}
-
-impl<'a> AstSpans<'a> {
-    fn span(&self, span: Span) -> Result<(), ContractError> {
-        if !self.offsets.contains(span) {
-            return Err(ContractError::Invalid("rango del AST fuera de la fuente"));
-        }
-        Ok(())
-    }
-
-    fn node(&mut self, id: &'a str, span: Span, depth: usize) -> Result<(), ContractError> {
-        if self.ids.len() >= limits::AST_NODES || depth > limits::AST_DEPTH {
-            return Err(ContractError::Limit("nodos o anidamiento del AST"));
-        }
-        if id.is_empty() || !self.ids.insert(id) {
-            return Err(ContractError::Invalid("identidad de nodo repetida o vacía"));
-        }
-        self.span(span)
-    }
-
-    fn statement(&mut self, statement: &'a Statement, depth: usize) -> Result<(), ContractError> {
-        self.node(&statement.id, statement.span, depth)?;
-        match &statement.kind {
-            StatementKind::Let { initializer, .. } => self.expression(initializer, depth + 1)?,
-            StatementKind::Assign { target, value } => {
-                self.node(&target.id, target.span, depth + 1)?;
-                self.expression(value, depth + 1)?;
-            }
-            StatementKind::Block {
-                close_span, body, ..
-            } => {
-                self.span(*close_span)?;
-                for statement in body {
-                    self.statement(statement, depth + 1)?;
-                }
-            }
-            StatementKind::Print { format, argument } => {
-                self.expression(format, depth + 1)?;
-                if let Some(argument) = argument {
-                    self.expression(argument, depth + 1)?;
-                }
-            }
-            StatementKind::Expression { expression } => self.expression(expression, depth + 1)?,
-        }
-        Ok(())
-    }
-
-    fn expression(
-        &mut self,
-        expression: &'a Expression,
-        depth: usize,
-    ) -> Result<(), ContractError> {
-        self.node(&expression.id, expression.span, depth)?;
-        match &expression.kind {
-            ExpressionKind::Binary { left, right, .. } => {
-                self.expression(left, depth + 1)?;
-                self.expression(right, depth + 1)?;
-            }
-            ExpressionKind::StringFrom { argument } | ExpressionKind::PushStr { argument, .. } => {
-                self.expression(argument, depth + 1)?;
-            }
-            _ => {}
-        }
-        Ok(())
+        crate::validate::validate_program(self, source)
+            .map_err(|_| ContractError::Invalid("AST normalizado inválido"))
     }
 }
 
@@ -185,7 +109,8 @@ impl Trace {
         {
             return Err(ContractError::Invalid("la traza requiere inicio y final"));
         }
-        let offsets = SourceOffsets::new(&self.source);
+        let offsets = SourceIndex::new(&self.source)
+            .map_err(|_| ContractError::Limit("tamaño de la fuente"))?;
         if self
             .diagnostics
             .iter()
@@ -201,7 +126,9 @@ impl Trace {
                 return Err(ContractError::Limit("tamaño de stdout didáctico"));
             }
             if snapshot.index as usize != index
-                || snapshot.span.is_some_and(|span| !offsets.contains(span))
+                || snapshot
+                    .span
+                    .is_some_and(|span| !offsets.is_valid_span(span))
             {
                 return Err(ContractError::Invalid(
                     "índice o rango de snapshot inválido",
@@ -315,36 +242,17 @@ impl<'a> History<'a> {
             }
         }
 
-        let mut active_targets = HashMap::new();
-        for loan in snapshot
-            .loans
-            .iter()
-            .filter(|loan| loan.state == LoanState::Active)
-        {
-            let target = bindings
-                .get(loan.target_binding_id.as_str())
-                .filter(|binding| binding.state == BindingState::Live);
-            let reference = bindings.get(loan.reference_binding_id.as_str());
-            let valid = match (target, reference) {
-                (Some(target), Some(reference)) => {
-                    (!loan.mutable || target.mutable)
-                        && reference.state == BindingState::Live
-                        && target.type_name.reference(loan.mutable) == Some(reference.type_name)
-                        && matches!(reference.value.as_ref(), Some(Value::Reference { loan_id, .. }) if *loan_id == loan.id)
-                }
-                _ => false,
-            };
-            let overlapping = active_targets.insert(loan.target_binding_id.as_str(), loan.mutable);
-            if !valid || overlapping.is_some_and(|mutable| mutable || loan.mutable) {
-                return Err(ContractError::Invalid("préstamo activo inválido"));
-            }
-        }
+        validate_active_loans(&snapshot.loans, &bindings)?;
 
         self.scopes.extend(scopes.keys().copied());
         self.bindings.extend(bindings.keys().copied());
         self.heap.extend(heap.keys().copied());
         self.loans.extend(loans.keys().copied());
-        for event in &snapshot.events {
+        self.validate_events(&snapshot.events)
+    }
+
+    fn validate_events(&self, events: &[TraceEvent]) -> Result<(), ContractError> {
+        for event in events {
             let binding = |id: &str| self.bindings.contains(id);
             let valid = match event {
                 TraceEvent::Start { .. } | TraceEvent::End { .. } | TraceEvent::Print { .. } => {
@@ -398,4 +306,31 @@ impl<'a> History<'a> {
         }
         Ok(())
     }
+}
+
+fn validate_active_loans(
+    loans: &[Loan],
+    bindings: &HashMap<&str, &Binding>,
+) -> Result<(), ContractError> {
+    let mut active_targets = HashMap::new();
+    for loan in loans.iter().filter(|loan| loan.state == LoanState::Active) {
+        let target = bindings
+            .get(loan.target_binding_id.as_str())
+            .filter(|binding| binding.state == BindingState::Live);
+        let reference = bindings.get(loan.reference_binding_id.as_str());
+        let valid = match (target, reference) {
+            (Some(target), Some(reference)) => {
+                (!loan.mutable || target.mutable)
+                    && reference.state == BindingState::Live
+                    && target.type_name.reference_to(loan.mutable) == Some(reference.type_name)
+                    && matches!(reference.value.as_ref(), Some(Value::Reference { loan_id, .. }) if *loan_id == loan.id)
+            }
+            _ => false,
+        };
+        let overlapping = active_targets.insert(loan.target_binding_id.as_str(), loan.mutable);
+        if !valid || overlapping.is_some_and(|mutable| mutable || loan.mutable) {
+            return Err(ContractError::Invalid("préstamo activo inválido"));
+        }
+    }
+    Ok(())
 }

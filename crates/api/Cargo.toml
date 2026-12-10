@@ -14,6 +14,8 @@ tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+rustor-compiler.workspace = true
+rustor-job.workspace = true
 rustor-runner.workspace = true
 tempfile.workspace = true
 tokio-util.workspace = true

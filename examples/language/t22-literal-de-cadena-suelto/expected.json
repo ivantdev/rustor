@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_string_literal",
+      "message": "Un literal de cadena solo se admite como argumento de `String::from`, `.push_str` o `println!`.",
+      "explanation": "El subconjunto no modela `&str` como valor; usa `String::from(\"...\")`.",
+      "span": {
+        "start": 24,
+        "end": 30
+      },
+      "related": []
+    }
+  ]
+}

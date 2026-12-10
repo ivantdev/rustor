@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_clone_receiver",
+      "message": "`.clone()` solo se admite sobre una variable de tipo `String`.",
+      "explanation": "Los `i32` y `bool` se copian sin `.clone()`; clonar a través de referencias está fuera del núcleo.",
+      "span": {
+        "start": 39,
+        "end": 48
+      },
+      "related": []
+    }
+  ]
+}
