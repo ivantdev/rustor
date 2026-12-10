@@ -1,0 +1,30 @@
+{
+    admin off
+    auto_https off
+}
+:8080 {
+    root * /srv
+    encode zstd gzip
+    request_body {
+        max_size 65536
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
+    }
+    respond /healthz "ok" 200
+    handle /api/* {
+        reverse_proxy {$RUSTOR_API_UPSTREAM:api:8080} {
+            transport http {
+                response_header_timeout 20s
+            }
+        }
+    }
+    @assets path /assets/*
+    header @assets Cache-Control "public, max-age=31536000, immutable"
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}

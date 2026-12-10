@@ -1,0 +1,131 @@
+.output {
+  margin: 0 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--surface-low);
+  border-bottom: 1px solid var(--border);
+}
+.controls {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.controls button {
+  min-height: 28px;
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+}
+.controls progress {
+  width: 32px;
+}
+.body {
+  height: 96px;
+  overflow: auto;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.output[data-expanded='true'] .body {
+  height: 230px;
+}
+.output[data-collapsed='true'] .heading {
+  border-bottom: 0;
+}
+.count {
+  font: 10px var(--font-code);
+  background: var(--primary-container);
+  color: var(--primary-soft);
+  border-radius: var(--radius-full);
+  padding: 0 5px;
+}
+.console {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-muted);
+}
+.console > span {
+  color: var(--primary);
+  font-family: var(--font-code);
+}
+.console pre {
+  flex: 1;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.console small {
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.summary strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.messages {
+  list-style: none;
+  padding: 0;
+}
+.messages > li {
+  border-left: 2px solid var(--lavender);
+  padding: 0 12px;
+  margin: 12px 0;
+}
+.messages p {
+  margin: 4px 0;
+}
+.messages small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.events code {
+  color: var(--lavender);
+  font-size: 11px;
+}
+@container workspace (width < 500px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .console {
+    flex-wrap: wrap;
+  }
+  .console small {
+    width: 100%;
+    padding-left: 16px;
+  }
+  .controls {
+    margin-left: auto;
+  }
+}

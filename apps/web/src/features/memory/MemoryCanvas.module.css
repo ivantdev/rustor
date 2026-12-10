@@ -1,0 +1,275 @@
+.canvas {
+  flex: 1;
+  min-height: 430px;
+  position: relative;
+  background: var(--surface-lowest);
+}
+.flow {
+  position: absolute;
+  inset: 0 0 38px;
+}
+.canvas :global(.react-flow) {
+  color-scheme: dark;
+  --xy-background-color: var(--surface-lowest);
+}
+.canvas :global(.react-flow__attribution a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: 4px;
+}
+.region {
+  height: 100%;
+  border-right: 1px dashed var(--border);
+  padding-right: 12px;
+}
+.region h2 {
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 9px;
+  font: 500 12px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.region > span {
+  display: block;
+  color: var(--text-muted);
+  font: 10px var(--font-code);
+  padding-top: 6px;
+}
+.scope {
+  height: 100%;
+  width: 100%;
+  border-left: 2px dashed var(--outline);
+  padding-left: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.scope strong {
+  font: 500 11px var(--font-code);
+  color: var(--text-muted);
+}
+.scope small {
+  font-size: 10px;
+  margin-left: auto;
+  padding-right: 4px;
+}
+.node {
+  width: 100%;
+  border-left: 2px solid var(--node-color);
+  padding: 8px 8px 8px 12px;
+  color: var(--text);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-lowest);
+}
+.primary {
+  --node-color: var(--primary);
+  --node-bg: var(--primary-container);
+}
+.turquoise {
+  --node-color: var(--turquoise);
+  --node-bg: var(--turquoise-container);
+}
+.lavender {
+  --node-color: var(--lavender);
+  --node-bg: var(--lavender-container);
+}
+.muted {
+  --node-color: var(--text-muted);
+  --node-bg: var(--surface-low);
+}
+.nodeHeader {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.nodeHeader > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.nodeHeader strong {
+  font: 500 13px var(--font-code);
+}
+.nodeHeader span {
+  font: 11px var(--font-code);
+  color: var(--node-color);
+}
+.nodeHeader small {
+  font: 500 10px var(--font-body);
+  border-radius: var(--radius-full);
+  padding: 2px 7px;
+  color: var(--node-color);
+  background: var(--node-bg);
+  white-space: nowrap;
+}
+.fields {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.fields > div {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+}
+.fields > div + div {
+  border-left: 1px solid var(--border);
+}
+.fields span {
+  display: block;
+  font: 11px var(--font-code);
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+.fields code {
+  font: 12px var(--font-code);
+  color: var(--node-color);
+  overflow-wrap: anywhere;
+}
+.nodeFoot {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font: 10px/1.6 var(--font-code);
+}
+.bytes {
+  display: flex;
+  flex-wrap: nowrap;
+  border: 1px solid var(--node-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.bytes > div {
+  flex: 1 0 40px;
+  text-align: center;
+  padding: 6px 3px;
+  display: grid;
+  gap: 3px;
+  border-right: 1px solid var(--border);
+  border-bottom: 2px solid var(--node-color);
+}
+.bytes span,
+.bytes small {
+  font: 10px var(--font-code);
+  color: var(--text-muted);
+}
+.bytes strong {
+  font: 400 19px var(--font-code);
+}
+.bytes p {
+  padding: 10px;
+  margin: 0;
+  color: var(--text-muted);
+  font: 11px var(--font-code);
+}
+.more {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.inactive .fields,
+.inactive .bytes {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--surface-low),
+    var(--surface-low) 4px,
+    var(--surface) 4px,
+    var(--surface) 5px
+  );
+  border-color: var(--border);
+}
+.inactive .nodeHeader strong {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.selected {
+  outline: 1px solid var(--primary);
+  outline-offset: 3px;
+  background: var(--surface-low);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 3px;
+}
+.zoom {
+  min-width: 44px;
+  font: 10px var(--font-code);
+  text-align: center;
+  color: var(--text-muted);
+}
+.hint {
+  display: inline-block;
+  color: var(--text-muted);
+  padding: 8px 0;
+  font-size: 11px;
+}
+.legend {
+  position: absolute;
+  bottom: 8px;
+  left: 20px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  pointer-events: none;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 18px;
+  border-top: 2px solid var(--turquoise);
+}
+.legend span:nth-child(2) i {
+  border-top: 2px dashed var(--primary);
+}
+.empty {
+  pointer-events: none;
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+  text-align: center;
+  font: 500 14px/1.8 var(--font-title);
+  width: 70%;
+}
+.empty span {
+  font: 12px/1.8 var(--font-body);
+  color: var(--text-muted);
+}
+.canvas :global(.react-flow__edge-textbg) {
+  fill: var(--surface-lowest);
+}
+.canvas :global(.react-flow__handle) {
+  width: 7px;
+  height: 7px;
+  background: var(--primary);
+  border: 2px solid var(--surface-lowest);
+}
+@container workspace (width < 700px) {
+  .hint {
+    display: none;
+  }
+}
+@media (min-width: 1050px) and (min-height: 700px) {
+  .canvas {
+    min-height: 220px;
+  }
+}

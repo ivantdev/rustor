@@ -1,0 +1,241 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  min-height: 45px;
+}
+.heading h2 {
+  font: 600 13px var(--font-title);
+  margin: 0 0 0 4px;
+}
+.heading > span {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.heading button {
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+}
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--surface-low);
+  color: var(--text-muted);
+  font: 11px var(--font-code);
+  border-bottom: 1px solid var(--border);
+}
+.path code {
+  color: var(--primary-soft);
+  background: var(--primary-container);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 16px;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+.identity h3 {
+  display: inline;
+  margin: 0 8px 0 0;
+  font: 500 15px var(--font-code);
+}
+.identity code {
+  font-size: 11px;
+  color: var(--primary);
+}
+.badge {
+  color: var(--turquoise);
+  background: var(--turquoise-container);
+  border-radius: var(--radius-full);
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0 16px 16px;
+}
+.grid dt {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.grid dd {
+  font: 12px/1.6 var(--font-code);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.grid small {
+  display: block;
+  font: 10px var(--font-body);
+  color: var(--text-muted);
+}
+.explanation {
+  margin: 0 16px 12px;
+  border-left: 2px solid var(--primary);
+  background: var(--surface-low);
+  padding: 10px 12px;
+}
+.explanation h4,
+.list h4 {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font: 500 11px var(--font-body);
+}
+.explanation p,
+.fieldHelp p {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+.fieldHelp {
+  padding: 0 16px 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.fieldHelp summary {
+  min-height: 28px;
+  color: var(--primary);
+}
+.fieldHelp p {
+  margin: 8px 0;
+}
+.content > button {
+  margin: 0 16px 12px;
+}
+.list {
+  border-top: 1px solid var(--border);
+  padding: 14px 12px 0;
+  margin-top: 12px;
+}
+.list h4 {
+  margin-left: 4px;
+  margin-bottom: 10px;
+}
+.list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 11px;
+  cursor: pointer;
+}
+.list > button[aria-pressed='true'] {
+  background: var(--primary-container);
+  border-left: 2px solid var(--primary);
+  color: var(--primary-soft);
+}
+.list > button:hover {
+  background: var(--surface-high);
+}
+.list small {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font: 10px var(--font-code);
+}
+.list p {
+  margin: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.note {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font: 10px var(--font-body);
+  background: var(--surface-low);
+}
+.empty {
+  padding: 20px 16px 8px;
+}
+.empty svg {
+  color: var(--primary);
+}
+.empty h3,
+.relationships h3,
+.history h3 {
+  font: 600 13px var(--font-title);
+  margin: 12px 0 8px;
+}
+.empty p,
+.relationships p,
+.history p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+.relationships,
+.history {
+  padding: 4px 16px 16px;
+}
+.relationships > div {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 16px;
+}
+.history ol {
+  margin: 12px 0;
+  list-style: none;
+  padding: 0;
+}
+.history button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  text-align: left;
+  padding: 12px 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.history button code {
+  color: var(--primary);
+  font-size: 11px;
+}
+.history button[aria-current='step'],
+.history button:hover {
+  background: var(--surface-low);
+  border-left: 2px solid var(--primary);
+}
+.history small {
+  font-size: 10px;
+  color: var(--lavender);
+}

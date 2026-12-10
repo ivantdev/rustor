@@ -1,0 +1,24 @@
+# Template only. Substitute an existing locally built image digest before use.
+[Unit]
+Description=Rustor static web and same-origin proxy
+After=network-online.target
+
+[Container]
+Image=localhost/rustor-web@sha256:REPLACE_WITH_REVIEWED_DIGEST
+ContainerName=rustor-web
+PublishPort=127.0.0.1:8088:8080
+Network=rustor.network
+ReadOnly=true
+User=10001:10001
+Tmpfs=/tmp:rw,nodev,nosuid,noexec,size=16m,uid=10001,gid=10001
+DropCapability=all
+NoNewPrivileges=true
+LogDriver=none
+PodmanArgs=--pull=never --memory=128m --pids-limit=64
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,13 +1,21 @@
 {
-  "name": "rustor-workspace",
+  "name": "rustor",
   "private": true,
-  "packageManager": "pnpm@9.9.0",
-  "engines": {
-    "node": ">=22"
-  },
+  "type": "module",
+  "packageManager": "pnpm@10.24.0",
   "scripts": {
+    "dev": "pnpm --filter @rustor/web dev",
+    "build": "pnpm --filter @rustor/web build",
+    "check": "pnpm -r --if-present run typecheck && pnpm --filter @rustor/web check && pnpm -r run test",
+    "test": "pnpm -r run test",
+    "lint": "pnpm --filter @rustor/web lint",
+    "format": "pnpm --filter @rustor/web format",
+    "format:check": "pnpm --filter @rustor/web format:check",
+    "preview": "pnpm --filter @rustor/web preview",
     "contracts:export": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated",
-    "contracts:check": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated --check && pnpm --filter @rustor/contracts-web run check:generated",
-    "check": "pnpm -r run typecheck && pnpm -r run test"
+    "contracts:check": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated --check && pnpm --filter @rustor/contracts-web run check:generated"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

@@ -1,0 +1,44 @@
+.playback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 16px;
+  min-height: 48px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.slider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.slider strong {
+  font: 11px var(--font-code);
+  color: var(--text);
+}
+.slider input {
+  min-width: 64px;
+  width: clamp(64px, 12vw, 180px);
+  accent-color: var(--primary);
+}
+.message {
+  flex: 1;
+  min-width: 160px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.local {
+  color: var(--turquoise);
+  font-size: 11px;
+}

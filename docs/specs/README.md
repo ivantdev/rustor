@@ -1,6 +1,6 @@
 # Specs de Rustor
 
-Estado: especificaciones de implementación, 5 de diciembre de 2026. La aplicación sigue sin implementar. Ninguna tarea, criterio o prueba se considera completada por existir este documento.
+Estado: especificaciones actualizadas el 6 de diciembre de 2026. Existe un frontend inicial de C con fixtures; las dependencias reales y revisiones pendientes se registran en el tablero. La existencia de código o de estas specs no cierra una tarea por sí sola.
 
 Estas specs convierten el plan en entregas verificables para personas y agentes. Cada entrega define contexto, entradas/salidas, límites, tareas y criterios observables. Los estados se mantienen únicamente en el [tablero de tareas](tareas.md); las evidencias se añaden allí al trabajar.
 
@@ -32,7 +32,7 @@ Los IDs originales se conservan. `-MOVE` identifica la porción mínima necesari
 
 1. Elegir una fila del tablero y leer la spec y sus fuentes. Comprobar las dependencias exactas, incluidas sus fases MOVE/CORE.
 2. Registrar en esa fila el agente y pasar a `en_curso`. Una tarea puede usar únicamente los fixtures expresamente permitidos por su spec mientras espera integración real.
-3. Trabajar en las rutas asignadas. Reservar un solo editor activo por conjunto de archivos compartidos; dividir archivos o coordinar antes de trabajar sobre el mismo crate. Los directorios del diseño todavía no existen.
+3. Trabajar en las rutas asignadas. Reservar un solo editor activo por conjunto de archivos compartidos; dividir archivos o coordinar antes de trabajar sobre el mismo crate. Crear únicamente los directorios de la tarea que aún no existan; el frontend y parte de infraestructura ya tienen archivos.
 4. Implementar los criterios asignados sin ampliar el subconjunto ni sustituir tecnologías. Las decisiones locales que no alteran contrato, alcance o presupuestos se pueden resolver y documentar dentro de la tarea.
 5. Verificar cada criterio y registrar comando real, resultado, archivo de evidencia y limitación pendiente. Una captura visual no demuestra semántica, y un mock no demuestra integración.
 6. Pasar a `en_revision` cuando todos sus criterios tengan evidencia; registrar la revisión cruzada indicada y cerrar como `terminada` cuando se hayan resuelto sus observaciones. El estado corresponde a esa fila, no a toda la spec.

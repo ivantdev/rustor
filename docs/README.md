@@ -35,6 +35,8 @@ La gestión de implementación vive en `docs/specs/`:
 ## Calidad
 
 - [Requisitos y validación](calidad/requisitos-y-validacion.md): requisitos EARS y criterios para comprobar el resultado.
+- [Revisión de UI/UX y reglas del frontend](calidad/revision-ui-ux.md): imports, Oxc, hooks y comparación con el nuevo Stitch.
+- [Avance y evidencia de C](calidad/avance-c.md): frontend implementado, comprobaciones, adaptación de Stitch y dependencias pendientes.
 
 ## Diseño
 
