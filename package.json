@@ -1,0 +1,16 @@
+{
+  "name": "rustor",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "dev": "pnpm --filter @rustor/web dev",
+    "build": "pnpm --filter @rustor/web build",
+    "check": "pnpm --filter @rustor/web check",
+    "test": "pnpm --filter @rustor/web test",
+    "lint": "pnpm --filter @rustor/web lint",
+    "format": "pnpm --filter @rustor/web format",
+    "format:check": "pnpm --filter @rustor/web format:check",
+    "preview": "pnpm --filter @rustor/web preview"
+  }
+}

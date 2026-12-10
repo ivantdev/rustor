@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vite/
+coverage/
+output/playwright/
+**/output/playwright/
+.playwright-cli/
+*.tsbuildinfo
+.env.local
+.pnpm-store/
+infra/artifacts/

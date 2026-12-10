@@ -80,7 +80,7 @@ Los nodos tienen identidades semánticas estables. Su posición inicial depende 
 
 Los nodos no son conectables ni borrables por el usuario. La selección inspecciona datos. El arrastre, si se habilita, cambia solo presentación. El foco y los detalles textuales permiten inspección sin depender exclusivamente del color.
 
-Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con un filtro para ocultar historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
+Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con invalidación visual y pestaña de eventos históricos en el inspector, sin checkbox de historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
 
 ## Estructura futura del monorepo
 
@@ -102,6 +102,6 @@ docs/                      Contexto, arquitectura, investigación y requisitos c
 docs/specs/                Entregas, AC, tareas, evidencias y plan de implementación
 ```
 
-Esta estructura es un diseño; la aplicación sigue sin implementar. Cargo agrupa los crates Rust y pnpm la web. Las dependencias apuntan hacia contratos; el motor consume nuestro AST, sin depender de React, Axum ni clases ANTLR/syn. Los tipos TypeScript se generan desde los contratos Rust. La API no controla Podman directamente ni ejecuta el parser en su proceso HTTP.
+Esta estructura sigue siendo el diseño completo; `apps/web/` y la preparación de `infra/` ya existen, mientras los crates y paquetes compartidos siguen pendientes. Cargo agrupa los crates Rust y pnpm la web. Las dependencias apuntan hacia contratos; el motor consume nuestro AST, sin depender de React, Axum ni clases ANTLR/syn. Los tipos TypeScript se generan desde los contratos Rust. La API no controla Podman directamente ni ejecuta el parser en su proceso HTTP.
 
 El protocolo privado del runner admite fuente, revisión y deadline, y cancelación de IDs internos. No admite comandos, rutas o configuración del contenedor. El detalle de aislamiento y presupuestos está en [operación](operacion-backend.md).

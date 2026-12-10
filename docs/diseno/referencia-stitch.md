@@ -1,8 +1,8 @@
 # Referencia visual de Rustor
 
-El diseño de la interfaz se basará en el proyecto [Rustor Visual Memory Inspector de Stitch](https://stitch.google.com/projects/7415755141352635231). El archivo [DESIGN.md](../../DESIGN.md) es una copia íntegra del Markdown del sistema de diseño almacenado en ese proyecto; no es una reconstrucción a partir de capturas.
+El diseño vigente es [Rustor en Stitch](https://stitch.google.com/projects/7711864154880023892), indicado por Iván el 6 de diciembre de 2026. Sustituye como referencia de composición al [proyecto inicial](https://stitch.google.com/projects/7415755141352635231). El archivo [DESIGN.md](../../DESIGN.md) es una copia íntegra del Markdown del sistema de diseño almacenado en ese proyecto; no es una reconstrucción a partir de capturas.
 
-## Procedencia de la extracción
+## Procedencia de la extracción original
 
 - Fecha de consulta: 5 de diciembre de 2026.
 - Proyecto: `projects/7415755141352635231`.
@@ -21,15 +21,19 @@ Se consultaron los metadatos de estas cuatro pantallas de escritorio, todas de `
 
 El HTML descargado de la pantalla Memoria confirma la paleta, los radios, el espaciado y las familias tipográficas declaradas. No se ha incorporado ese HTML como código del producto. El MCP no entregó archivos de captura individuales para estas pantallas; la miniatura general del proyecto no sustituye una revisión visual de cada pantalla. El documento declara una referencia de `1440 × 900`, distinta del tamaño informado para las pantallas; ambas medidas son referencias de composición, no dimensiones obligatorias del navegador.
 
-## Aplicación al proyecto
+## Referencia vigente y aplicación
+
+El 6 de diciembre de 2026 se consultó por MCP `projects/7711864154880023892`: pantallas, sistema de diseño y HTML de Memoria (`node_14352969733504090524`) y Vista textual (`node_5326939923186837498`). Los nombres de algunos metadatos conservan `Vec`, pero el HTML vigente de Memoria representa `String`. El campo `designMd` es idéntico al archivo local: `DESIGN.md` se conserva íntegro. No hubo capturas individuales disponibles en el MCP; se renderizó el HTML descargado en Chromium a 1440 × 1024 para contrastar la composición. La [revisión de UI/UX](../calidad/revision-ui-ux.md) registra esa comparación y las capturas de implementación.
+
+La referencia establece una cabecera y reproducción de 48 px, columnas de 296 px/editor y 340 px/inspector, escena central continua, Stack y Heap diferenciados, descriptor `ptr/len/cap`, bytes UTF-8, flechas con punta, invalidación de nombres movidos y pestañas Propiedades/Relaciones/Historial y Consola/Diagnósticos. No incluye un checkbox de historial. La implementación conserva esa estructura en escritorio y permite apilarla en ventanas estrechas.
 
 La base visual es oscura, de grafito, con azul frío para acciones/selección, turquesa y lavanda como acentos semánticos. Se conservan las tres familias tipográficas, la escala de espaciado de 4 px, los controles exteriores de Material 3 Expressive y la geometría contenida de los objetos técnicos. Los valores exactos se mantienen en [DESIGN.md](../../DESIGN.md).
 
 La implementación continúa con React, CSS Modules y variables CSS; CodeMirror para código y React Flow para el espacio navegable. Material 3 Expressive orienta la apariencia y no implica incorporar MUI. La palabra «canvas» en el diseño describe la escena espacial; no cambia la decisión de usar DOM/SVG de React Flow. El HTML de referencia utiliza Tailwind; eso tampoco cambia el stack acordado.
 
-El diseño no amplía el [subconjunto de Rust](../proyecto/contexto-y-alcance.md) ni los [contratos](../arquitectura/contratos.md). `Vec<T>`, `push`, `pop` y una vista general de lifetimes aparecen en la referencia, pero no quedan comprometidos por esta extracción. En el núcleo se adaptan los ejemplos a `String`, move y los préstamos admitidos; las ubicaciones son simbólicas y los lifetimes son un modelo didáctico. Las conexiones, estados y detalles solo representan información realmente disponible en los snapshots.
+El diseño no amplía el [subconjunto de Rust](../proyecto/contexto-y-alcance.md) ni los [contratos](../arquitectura/contratos.md). `Vec<T>` aparece en los metadatos originales; el nuevo HTML incluye una variable `&str` con slicing, capacidad y tamaños de ABI, que tampoco quedan comprometidos por esta extracción. `push_str` sí pertenece al subconjunto documentado, pero aún requiere el motor real de B. En el núcleo se adaptan los ejemplos a `String`, move y los préstamos admitidos; las ubicaciones son simbólicas y los lifetimes son un modelo didáctico. Las conexiones, estados y detalles solo representan información realmente disponible en los snapshots. Se deriva `len` de los bytes UTF-8 del contenido registrado. `cap` se muestra como no registrada; no se inventan capacidad, direcciones, tamaño del descriptor ni ancho de puntero. Registrar esos datos requiere acordar una ampliación con B, responsable del contrato.
 
-La organización de editor, escena central, inspector y reproducción es la guía para la web. Conservar los controles y estados exigidos por [S06](../specs/006-web-y-reproduccion/spec.md), incluidos diagnósticos, revisión de fuente, exportación y acceso por teclado. Los paneles plegables o redimensionables y las transiciones del diseño son detalles de presentación subordinados a esos criterios y al presupuesto de C1/C2; no bloquean el primer hito MOVE. No mostrar acciones de funcionalidades pendientes como si estuvieran disponibles.
+La organización de editor, escena central, inspector y reproducción es la guía para la web. Conservar los controles y estados exigidos por [S06](../specs/006-web-y-reproduccion/spec.md), incluidos diagnósticos, revisión de fuente, exportación y acceso por teclado. El panel de salida permite plegar y ampliar su altura; el divisor arrastrable de columnas no está implementado. La fidelidad de composición, campos, conexiones y estados es verificable en C2. No mostrar acciones de funcionalidades pendientes como si estuvieran disponibles.
 
 Al reducir la ventana o ampliar el texto, mantener acceso a editor, pasos y detalles; la referencia de escritorio no justifica recortar contenido. Texto, foco y trazos diferenciados deben acompañar al color. Respetar reducción de movimiento y comprobar contraste en los componentes implementados; los tokens no demuestran accesibilidad por sí solos.
 

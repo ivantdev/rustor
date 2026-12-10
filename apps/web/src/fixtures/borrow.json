@@ -1,0 +1,297 @@
+{
+  "contractVersion": "0.1",
+  "traceId": "trace:manual-borrow",
+  "clientRevision": 1,
+  "source": "fn main() {\n    let x: i32 = 42;\n    let r = &x;\n    println!(\"{}\", r);\n}\n",
+  "sourceSha256": "cb8df115efcf0d8d914da3a96c4d83d41bb9e4fc68919d584f0242be93b425ca",
+  "executionKind": "didactic",
+  "grammarRevision": "PENDING_IMPORT",
+  "backendParserRevision": "PENDING_PARSER_DECISION",
+  "modelVersion": "design-fixture-only",
+  "compiler": {
+    "version": "rustc 1.98.1",
+    "edition": "2021",
+    "status": "accepted"
+  },
+  "diagnostics": [],
+  "snapshots": [
+    {
+      "index": 0,
+      "span": null,
+      "events": [
+        {
+          "kind": "start",
+          "message": "Comienza main."
+        },
+        {
+          "kind": "scope_enter",
+          "scopeId": "scope:main",
+          "message": "Entra al ámbito de main."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [],
+      "heap": [],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 1,
+      "span": {
+        "start": 16,
+        "end": 32
+      },
+      "events": [
+        {
+          "kind": "declare",
+          "bindingId": "binding:x",
+          "message": "x contiene el valor 42 en el ámbito de main."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:x",
+          "name": "x",
+          "type": "i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "i32",
+            "value": 42
+          }
+        }
+      ],
+      "heap": [],
+      "loans": [],
+      "stdout": ""
+    },
+    {
+      "index": 2,
+      "span": {
+        "start": 37,
+        "end": 48
+      },
+      "events": [
+        {
+          "kind": "borrow_start",
+          "loanId": "loan:1",
+          "referenceBindingId": "binding:r",
+          "targetBindingId": "binding:x",
+          "mutable": false,
+          "message": "r toma prestado x de forma compartida. La propiedad permanece en x."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:x",
+          "name": "x",
+          "type": "i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "i32",
+            "value": 42
+          }
+        },
+        {
+          "id": "binding:r",
+          "name": "r",
+          "type": "&i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "reference",
+            "targetBindingId": "binding:x",
+            "mutable": false,
+            "loanId": "loan:1"
+          }
+        }
+      ],
+      "heap": [],
+      "loans": [
+        {
+          "id": "loan:1",
+          "referenceBindingId": "binding:r",
+          "targetBindingId": "binding:x",
+          "mutable": false,
+          "state": "active"
+        }
+      ],
+      "stdout": ""
+    },
+    {
+      "index": 3,
+      "span": {
+        "start": 53,
+        "end": 71
+      },
+      "events": [
+        {
+          "kind": "print",
+          "text": "42\n",
+          "message": "Se muestra 42 usando r."
+        },
+        {
+          "kind": "borrow_end",
+          "loanId": "loan:1",
+          "message": "Termina el préstamo tras el último uso de r; no es un drop."
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:main",
+          "name": "main"
+        }
+      ],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": true
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:x",
+          "name": "x",
+          "type": "i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "i32",
+            "value": 42
+          }
+        },
+        {
+          "id": "binding:r",
+          "name": "r",
+          "type": "&i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "live",
+          "value": {
+            "kind": "reference",
+            "targetBindingId": "binding:x",
+            "mutable": false,
+            "loanId": "loan:1"
+          }
+        }
+      ],
+      "heap": [],
+      "loans": [
+        {
+          "id": "loan:1",
+          "referenceBindingId": "binding:r",
+          "targetBindingId": "binding:x",
+          "mutable": false,
+          "state": "ended"
+        }
+      ],
+      "stdout": "42\n"
+    },
+    {
+      "index": 4,
+      "span": {
+        "start": 72,
+        "end": 73
+      },
+      "events": [
+        {
+          "kind": "scope_exit",
+          "scopeId": "scope:main",
+          "message": "Finaliza main y termina su ámbito."
+        },
+        {
+          "kind": "end",
+          "message": "Termina el ejemplo didáctico."
+        }
+      ],
+      "frames": [],
+      "scopes": [
+        {
+          "id": "scope:main",
+          "parentId": null,
+          "frameId": "frame:main",
+          "active": false
+        }
+      ],
+      "bindings": [
+        {
+          "id": "binding:x",
+          "name": "x",
+          "type": "i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "dropped",
+          "value": null
+        },
+        {
+          "id": "binding:r",
+          "name": "r",
+          "type": "&i32",
+          "mutable": false,
+          "scopeId": "scope:main",
+          "state": "dropped",
+          "value": null
+        }
+      ],
+      "heap": [],
+      "loans": [
+        {
+          "id": "loan:1",
+          "referenceBindingId": "binding:r",
+          "targetBindingId": "binding:x",
+          "mutable": false,
+          "state": "ended"
+        }
+      ],
+      "stdout": "42\n"
+    }
+  ]
+}

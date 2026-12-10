@@ -2,13 +2,13 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado: documentación y diseño, actualizado el 5 de diciembre de 2026.** Todavía no hay aplicación, parser generado, servidor ni comandos de instalación implementados. Las decisiones siguientes describen el sistema que se construirá. Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
+**Estado: frontend inicial de C implementado, actualizado el 6 de diciembre de 2026.** La web funciona con demos manuales y un cliente HTTP preparado; todavía faltan parser ANTLR, contratos generados, API y motor Rust reales. Ver [manual de la web](apps/web/README.md) y [evidencia de C](docs/calidad/avance-c.md). Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
 
 ## Decisiones acordadas
 
 - Aplicación web con backend. El código del usuario se analiza también en el navegador.
 - TypeScript en frontend; Rust en API, runner y motor didáctico.
-- React + Vite, CodeMirror y React Flow para la interfaz.
+- React + Vite + SWC, TypeScript estricto, CodeMirror y React Flow para la interfaz.
 - ANTLR 4.13.2, destino TypeScript, con lexer, parser y Visitor.
 - Axum + Tokio para API y orquestación; Serde + Schemars para contratos y tipos web generados.
 - Parser autoritativo Rust: `syn` propuesto, pendiente de validar frente al Visitor ANTLR del navegador.
@@ -21,7 +21,18 @@ Nombre provisional. Visualizador web educativo de un subconjunto de Rust para ex
 
 React Flow ofrece un espacio navegable de nodos y conexiones; internamente usa elementos DOM y SVG. No se requiere implementar dibujo, selección y navegación directamente sobre un elemento HTML Canvas.
 
-El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/7415755141352635231). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
+El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/7711864154880023892). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
+
+## Ejecutar la web
+
+Con Node >=22.12 y pnpm 10.24.0, ejecutar desde esta carpeta:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Abrir `http://127.0.0.1:5173`. Las demos están identificadas como trazas manuales. «Analizar» requiere el backend Rust; las pruebas HTTP usan dobles explícitos. Comprobaciones: `pnpm check`, `pnpm test`, `pnpm build`.
 
 ## Por dónde empezar
 
