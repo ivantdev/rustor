@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Diagnostic, LanguageResult } from "@rustor/contracts-web";
+import type { LanguageResult } from "@rustor/contracts-web";
 
 export const CORPUS_DIR = fileURLToPath(new URL("../../../examples/language/", import.meta.url));
 
@@ -35,9 +35,6 @@ export function isSyntaxRejection(result: LanguageResult): boolean {
 export function comparable(result: LanguageResult): unknown {
   if (isSyntaxRejection(result)) {
     return { outcome: "analysis", ast: null, diagnostics: ["syntax_error"] };
-  }
-  if (result.outcome === "analysis") {
-    return { ...result, diagnostics: result.diagnostics.map((diagnostic: Diagnostic) => ({ ...diagnostic })) };
   }
   return result;
 }

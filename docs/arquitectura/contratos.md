@@ -175,6 +175,6 @@ Las identidades referidas pueden aparecer en el snapshot actual o en uno anterio
 6. La salida de ámbito no libera otra vez un recurso que ya se movió.
 7. La UI no publica una traza que exceda límites o falle validación de contrato.
 
-Ver [ejemplo completo de move](ejemplos/traza-move.json). Es un fixture de diseño; `grammarRevision` contiene un marcador explícito hasta importar la gramática. También contiene `backendParserRevision: PENDING_PARSER_DECISION`: el parser Rust aún está en diseño. Los fixtures generados por implementación deberán registrar commit de gramática, versión del parser Rust y revisión de su adaptador reales.
+El [ejemplo completo de move](ejemplos/traza-move.json) conserva los marcadores de la fase de diseño. Las trazas del worker identifican la versión de ANTLR, las revisiones de la gramática original y del lexer de Rustor, y la versión del adaptador Rust.
 
 El paquete `@rustor/contracts-web` expone `isAnalyzeRequest`, `isDiagnostic`, `isProgram`, `readTrace` y `readAnalyzeResponse`. Pasar el texto original a los validadores de posiciones. La lectura de una traza comprueba el SHA-256 de los bytes UTF-8 con Web Crypto, disponible en HTTPS y en `localhost`. El consumidor compara la revisión recibida con la solicitud activa antes de publicar la traza.

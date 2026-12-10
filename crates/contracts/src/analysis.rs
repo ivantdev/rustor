@@ -5,7 +5,8 @@ use crate::ast::Program;
 use crate::diagnostic::{Diagnostic, DiagnosticOrigin};
 use crate::limits::LimitExceeded;
 
-pub const GRAMMAR_REVISION: &str = "rustor-language-web 0.1.0 (ANTLR 4.13.2, grammars-v4 3905400)";
+pub const GRAMMAR_REVISION: &str =
+    "rustor-language-web 0.1.0 (ANTLR 4.13.2, grammars-v4 3905400, Rustor 45fa786)";
 
 /// Etapa que decide el resultado del análisis del lenguaje.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]

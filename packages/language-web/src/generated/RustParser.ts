@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Generado por ANTLR 4.13.2 desde grammar/ (sha256 90a441cdb1f1016c4ba4360629c90df2f3eabf0023504a3d9d9e92d9930887a8).
+// Generado por ANTLR 4.13.2 desde grammar/ (sha256 9a0d324c3b763626430c61c03596d6667275e675ebcb10164e7fb3f9c810cb39).
 // No editar a mano: ejecute pnpm --filter @rustor/language-web generate.
 // noinspection ES6UnusedImports,JSUnusedGlobalSymbols,JSUnusedLocalSymbols
 
