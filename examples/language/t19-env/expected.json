@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_macro",
+      "message": "La macro `env!` no forma parte del subconjunto.",
+      "explanation": "La única macro admitida es `println!(...)` con paréntesis.",
+      "span": {
+        "start": 27,
+        "end": 39
+      },
+      "related": []
+    }
+  ]
+}

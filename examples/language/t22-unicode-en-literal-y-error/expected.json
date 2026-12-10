@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_literal",
+      "message": "Los literales de punto flotante no forman parte del subconjunto.",
+      "explanation": "Se admiten enteros `i32` sin sufijo o con sufijo `i32`, `true`, `false` y literales de cadena como argumento.",
+      "span": {
+        "start": 72,
+        "end": 75
+      },
+      "related": []
+    }
+  ]
+}

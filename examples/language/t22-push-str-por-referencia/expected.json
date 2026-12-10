@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_method_receiver",
+      "message": "`.push_str` solo se admite directamente sobre una variable `String`.",
+      "explanation": "Modificar un `String` a través de `&mut String` está fuera del núcleo.",
+      "span": {
+        "start": 71,
+        "end": 86
+      },
+      "related": []
+    }
+  ]
+}

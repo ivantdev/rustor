@@ -1,0 +1,120 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 41
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 40
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "x",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 17,
+          "end": 18
+        }
+      },
+      {
+        "id": "binding:1",
+        "name": "y",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:5",
+        "span": {
+          "start": 31,
+          "end": 32
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 40
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 40
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 13,
+              "end": 23
+            },
+            "bindingId": "binding:0",
+            "name": "x",
+            "nameSpan": {
+              "start": 17,
+              "end": 18
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:4",
+              "span": {
+                "start": 21,
+                "end": 22
+              },
+              "value": 1
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:5",
+            "span": {
+              "start": 27,
+              "end": 37
+            },
+            "bindingId": "binding:1",
+            "name": "y",
+            "nameSpan": {
+              "start": 31,
+              "end": 32
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "identifier",
+              "id": "node:6",
+              "span": {
+                "start": 35,
+                "end": 36
+              },
+              "name": "x",
+              "bindingId": "binding:0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

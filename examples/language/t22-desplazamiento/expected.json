@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_operator",
+      "message": "El operador `<<` no forma parte del subconjunto.",
+      "explanation": "Solo se admiten `+`, `-` y `*` entre valores `i32`; no hay operadores unarios, de comparación ni lógicos.",
+      "span": {
+        "start": 24,
+        "end": 30
+      },
+      "related": []
+    }
+  ]
+}

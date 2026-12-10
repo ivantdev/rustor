@@ -1,0 +1,30 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_pattern",
+      "message": "Solo se admiten patrones simples: `let nombre` o `let mut nombre`.",
+      "explanation": "Tuplas, `_`, `ref`, `@` y otros patrones son ampliaciones futuras.",
+      "span": {
+        "start": 20,
+        "end": 26
+      },
+      "related": []
+    },
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_expression",
+      "message": "La construcción de tupla `(a, b)` no forma parte del subconjunto.",
+      "explanation": "El subconjunto admite `fn main()`, `let`/`let mut` inicializados, tipos `i32`, `bool` y `String`, referencias directas `&x`/`&mut x`, `+`, `-` y `*` entre `i32`, `String::from(\"...\")`, `.clone()`, `.push_str(\"...\")`, bloques `{ ... }` y `println!`.",
+      "span": {
+        "start": 29,
+        "end": 35
+      },
+      "related": []
+    }
+  ]
+}

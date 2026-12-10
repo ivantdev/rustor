@@ -1,0 +1,5 @@
+{
+  "maxSourceBytes": 16384,
+  "maxAstNodes": 2000,
+  "maxNestingDepth": 32
+}

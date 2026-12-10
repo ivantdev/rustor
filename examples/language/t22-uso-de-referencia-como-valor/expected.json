@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_reference_use",
+      "message": "La referencia `r` no puede usarse como valor en esta posición.",
+      "explanation": "Una referencia se lee en `println!` o se desreferencia con `*`; no se copia, mueve, almacena ni opera directamente.",
+      "span": {
+        "start": 55,
+        "end": 56
+      },
+      "related": []
+    }
+  ]
+}

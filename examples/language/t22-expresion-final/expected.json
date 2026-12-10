@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_tail_expression",
+      "message": "Un bloque no puede terminar en una expresión que produce un valor.",
+      "explanation": "Los bloques del subconjunto son instrucciones sin valor de retorno; termina la instrucción con `;`.",
+      "span": {
+        "start": 31,
+        "end": 32
+      },
+      "related": []
+    }
+  ]
+}

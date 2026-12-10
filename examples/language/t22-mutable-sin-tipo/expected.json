@@ -1,0 +1,192 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 102
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 101
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "contador",
+        "mutable": true,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 24,
+          "end": 32
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 101
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 101
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 16,
+              "end": 37
+            },
+            "bindingId": "binding:0",
+            "name": "contador",
+            "nameSpan": {
+              "start": 24,
+              "end": 32
+            },
+            "mutable": true,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:4",
+              "span": {
+                "start": 35,
+                "end": 36
+              },
+              "value": 0
+            }
+          },
+          {
+            "kind": "assign",
+            "id": "node:5",
+            "span": {
+              "start": 42,
+              "end": 66
+            },
+            "target": {
+              "kind": "binding",
+              "id": "node:6",
+              "span": {
+                "start": 42,
+                "end": 50
+              },
+              "name": "contador",
+              "bindingId": "binding:0"
+            },
+            "value": {
+              "kind": "binary",
+              "id": "node:7",
+              "span": {
+                "start": 53,
+                "end": 65
+              },
+              "operator": "+",
+              "left": {
+                "kind": "identifier",
+                "id": "node:8",
+                "span": {
+                  "start": 53,
+                  "end": 61
+                },
+                "name": "contador",
+                "bindingId": "binding:0"
+              },
+              "right": {
+                "kind": "integer",
+                "id": "node:9",
+                "span": {
+                  "start": 64,
+                  "end": 65
+                },
+                "value": 1
+              }
+            }
+          },
+          {
+            "kind": "assign",
+            "id": "node:10",
+            "span": {
+              "start": 71,
+              "end": 99
+            },
+            "target": {
+              "kind": "binding",
+              "id": "node:11",
+              "span": {
+                "start": 71,
+                "end": 79
+              },
+              "name": "contador",
+              "bindingId": "binding:0"
+            },
+            "value": {
+              "kind": "binary",
+              "id": "node:12",
+              "span": {
+                "start": 82,
+                "end": 98
+              },
+              "operator": "-",
+              "left": {
+                "kind": "binary",
+                "id": "node:13",
+                "span": {
+                  "start": 82,
+                  "end": 94
+                },
+                "operator": "*",
+                "left": {
+                  "kind": "identifier",
+                  "id": "node:14",
+                  "span": {
+                    "start": 82,
+                    "end": 90
+                  },
+                  "name": "contador",
+                  "bindingId": "binding:0"
+                },
+                "right": {
+                  "kind": "integer",
+                  "id": "node:15",
+                  "span": {
+                    "start": 93,
+                    "end": 94
+                  },
+                  "value": 2
+                }
+              },
+              "right": {
+                "kind": "integer",
+                "id": "node:16",
+                "span": {
+                  "start": 97,
+                  "end": 98
+                },
+                "value": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

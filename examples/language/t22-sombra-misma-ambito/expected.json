@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "duplicate_binding",
+      "message": "El nombre `x` ya fue declarado.",
+      "explanation": "El núcleo exige nombres únicos en todo el programa; el shadowing es una ampliación futura.",
+      "span": {
+        "start": 35,
+        "end": 36
+      },
+      "related": []
+    }
+  ]
+}

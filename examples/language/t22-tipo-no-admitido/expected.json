@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_type",
+      "message": "El tipo `u8` no forma parte del subconjunto.",
+      "explanation": "Solo se admiten `i32`, `bool`, `String` y referencias directas `&T` o `&mut T` a esos tipos, sin lifetimes explícitos.",
+      "span": {
+        "start": 23,
+        "end": 25
+      },
+      "related": []
+    }
+  ]
+}

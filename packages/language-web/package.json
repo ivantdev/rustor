@@ -1,0 +1,28 @@
+{
+  "name": "@rustor/language-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lexer/parser ANTLR y Visitor TypeScript de Rustor: AST normalizado y diagnósticos en un Web Worker",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/worker.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "fetch:antlr": "node scripts/fetch-antlr.mjs",
+    "generate": "node scripts/generate-parser.mjs",
+    "check:generated": "node scripts/generate-parser.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@rustor/contracts-web": "workspace:*",
+    "antlr4": "4.13.2"
+  }
+}

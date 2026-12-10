@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_pattern",
+      "message": "Solo se admiten patrones simples: `let nombre` o `let mut nombre`.",
+      "explanation": "Tuplas, `_`, `ref`, `@` y otros patrones son ampliaciones futuras.",
+      "span": {
+        "start": 20,
+        "end": 25
+      },
+      "related": []
+    }
+  ]
+}

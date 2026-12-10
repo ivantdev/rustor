@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.jar binary
+examples/**/*-crlf.rs -text
+examples/**/*-crlf/input.rs -text
