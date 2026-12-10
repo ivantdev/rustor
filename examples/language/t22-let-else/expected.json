@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_let_else",
+      "message": "`let ... else` no forma parte del subconjunto.",
+      "explanation": "Usa una declaración `let` simple con inicializador.",
+      "span": {
+        "start": 16,
+        "end": 43
+      },
+      "related": []
+    }
+  ]
+}

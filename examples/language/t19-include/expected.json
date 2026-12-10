@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_macro",
+      "message": "La macro `include!` no forma parte del subconjunto.",
+      "explanation": "La única macro admitida es `println!(...)` con paréntesis.",
+      "span": {
+        "start": 16,
+        "end": 35
+      },
+      "related": []
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::span::Span;
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosticOrigin {
+    Antlr,
+    Syn,
+    Subset,
+    Rustc,
+    Model,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
+    Note,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RelatedInformation {
+    pub message: String,
+    pub span: Option<Span>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Diagnostic {
+    pub origin: DiagnosticOrigin,
+    pub severity: Severity,
+    pub code: Option<String>,
+    pub message: String,
+    pub explanation: Option<String>,
+    pub span: Option<Span>,
+    pub related: Vec<RelatedInformation>,
+}
+
+impl Diagnostic {
+    pub fn is_error(&self) -> bool {
+        self.severity == Severity::Error
+    }
+
+    pub fn sort_key(&self) -> (u32, u32, Option<&str>, &str) {
+        let (start, end) = self
+            .span
+            .map_or((u32::MAX, u32::MAX), |span| (span.start, span.end));
+        (start, end, self.code.as_deref(), self.message.as_str())
+    }
+}
+
+pub fn sort_diagnostics(diagnostics: &mut Vec<Diagnostic>) {
+    diagnostics.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+    diagnostics.dedup();
+}

@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_borrow",
+      "message": "El préstamo `&y` no se admite en esta posición.",
+      "explanation": "Solo se admite tomar prestada una variable directamente al declarar: `let r = &x;` o `let r = &mut x;`.",
+      "span": {
+        "start": 69,
+        "end": 71
+      },
+      "related": []
+    }
+  ]
+}

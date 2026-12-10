@@ -1,0 +1,7 @@
+/target/
+node_modules/
+/packages/language-web/tools/
+/packages/*/dist/
+/packages/*/coverage/
+*.log
+.vitest-attachments/

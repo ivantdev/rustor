@@ -1,0 +1,27 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_item",
+      "message": "Solo se admite una función `fn main()`; este elemento queda fuera del subconjunto.",
+      "explanation": "Funciones auxiliares, `use`, `mod`, `struct`, `enum`, `impl`, `const`, `static`, `extern crate` y macros propias son ampliaciones futuras.",
+      "span": {
+        "start": 0,
+        "end": 33
+      },
+      "related": []
+    },
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "missing_main",
+      "message": "El programa debe definir `fn main()`.",
+      "explanation": "El análisis comienza en `main`; escribe `fn main() { ... }`.",
+      "span": null,
+      "related": []
+    }
+  ]
+}

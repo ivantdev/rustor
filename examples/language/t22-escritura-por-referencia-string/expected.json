@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_dereference_write",
+      "message": "Solo se admite escribir a través de una referencia `&mut i32`.",
+      "explanation": "La escritura `*r = valor` se admite cuando `r` es `&mut i32`.",
+      "span": {
+        "start": 71,
+        "end": 73
+      },
+      "related": []
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 147
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 146
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "x",
+        "mutable": true,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 24,
+          "end": 25
+        }
+      },
+      {
+        "id": "binding:1",
+        "name": "r",
+        "mutable": false,
+        "type": "&i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:5",
+        "span": {
+          "start": 39,
+          "end": 40
+        }
+      },
+      {
+        "id": "binding:2",
+        "name": "y",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:11",
+        "span": {
+          "start": 78,
+          "end": 79
+        }
+      },
+      {
+        "id": "binding:3",
+        "name": "m",
+        "mutable": false,
+        "type": "&mut i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:16",
+        "span": {
+          "start": 98,
+          "end": 99
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 146
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 146
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 16,
+              "end": 30
+            },
+            "bindingId": "binding:0",
+            "name": "x",
+            "nameSpan": {
+              "start": 24,
+              "end": 25
+            },
+            "mutable": true,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:4",
+              "span": {
+                "start": 28,
+                "end": 29
+              },
+              "value": 1
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:5",
+            "span": {
+              "start": 35,
+              "end": 46
+            },
+            "bindingId": "binding:1",
+            "name": "r",
+            "nameSpan": {
+              "start": 39,
+              "end": 40
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "borrow",
+              "id": "node:6",
+              "span": {
+                "start": 43,
+                "end": 45
+              },
+              "mutable": false,
+              "target": {
+                "id": "node:7",
+                "span": {
+                  "start": 44,
+                  "end": 45
+                },
+                "name": "x",
+                "bindingId": "binding:0"
+              }
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:8",
+            "span": {
+              "start": 51,
+              "end": 69
+            },
+            "format": {
+              "id": "node:9",
+              "span": {
+                "start": 60,
+                "end": 64
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:10",
+              "span": {
+                "start": 66,
+                "end": 67
+              },
+              "name": "r",
+              "bindingId": "binding:1"
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:11",
+            "span": {
+              "start": 74,
+              "end": 89
+            },
+            "bindingId": "binding:2",
+            "name": "y",
+            "nameSpan": {
+              "start": 78,
+              "end": 79
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "binary",
+              "id": "node:12",
+              "span": {
+                "start": 82,
+                "end": 88
+              },
+              "operator": "+",
+              "left": {
+                "kind": "dereference",
+                "id": "node:13",
+                "span": {
+                  "start": 82,
+                  "end": 84
+                },
+                "reference": {
+                  "id": "node:14",
+                  "span": {
+                    "start": 83,
+                    "end": 84
+                  },
+                  "name": "r",
+                  "bindingId": "binding:1"
+                }
+              },
+              "right": {
+                "kind": "integer",
+                "id": "node:15",
+                "span": {
+                  "start": 87,
+                  "end": 88
+                },
+                "value": 1
+              }
+            }
+          },
+          {
+            "kind": "let",
+            "id": "node:16",
+            "span": {
+              "start": 94,
+              "end": 109
+            },
+            "bindingId": "binding:3",
+            "name": "m",
+            "nameSpan": {
+              "start": 98,
+              "end": 99
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "borrow",
+              "id": "node:17",
+              "span": {
+                "start": 102,
+                "end": 108
+              },
+              "mutable": true,
+              "target": {
+                "id": "node:18",
+                "span": {
+                  "start": 107,
+                  "end": 108
+                },
+                "name": "x",
+                "bindingId": "binding:0"
+              }
+            }
+          },
+          {
+            "kind": "assign",
+            "id": "node:19",
+            "span": {
+              "start": 114,
+              "end": 121
+            },
+            "target": {
+              "kind": "dereference",
+              "id": "node:20",
+              "span": {
+                "start": 114,
+                "end": 116
+              },
+              "reference": {
+                "id": "node:21",
+                "span": {
+                  "start": 115,
+                  "end": 116
+                },
+                "name": "m",
+                "bindingId": "binding:3"
+              }
+            },
+            "value": {
+              "kind": "identifier",
+              "id": "node:22",
+              "span": {
+                "start": 119,
+                "end": 120
+              },
+              "name": "y",
+              "bindingId": "binding:2"
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:23",
+            "span": {
+              "start": 126,
+              "end": 144
+            },
+            "format": {
+              "id": "node:24",
+              "span": {
+                "start": 135,
+                "end": 139
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:25",
+              "span": {
+                "start": 141,
+                "end": 142
+              },
+              "name": "x",
+              "bindingId": "binding:0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

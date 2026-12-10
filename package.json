@@ -1,0 +1,13 @@
+{
+  "name": "rustor-workspace",
+  "private": true,
+  "packageManager": "pnpm@9.9.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "contracts:export": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated",
+    "contracts:check": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated --check && pnpm --filter @rustor/contracts-web run check:generated",
+    "check": "pnpm -r run typecheck && pnpm -r run test"
+  }
+}

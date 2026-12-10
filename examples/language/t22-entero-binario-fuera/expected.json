@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "integer_out_of_range",
+      "message": "El literal entero `0b1_0000_0000_0000_0000_0000_0000_0000_0…` está fuera del rango de `i32`.",
+      "explanation": "Los literales enteros admitidos van de 0 a 2147483647; los negativos se obtienen restando.",
+      "span": {
+        "start": 24,
+        "end": 67
+      },
+      "related": []
+    }
+  ]
+}

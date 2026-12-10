@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "syn",
+      "severity": "error",
+      "code": "syntax_error",
+      "message": "no se pudo dividir el código en tokens: hay una cadena, un comentario o un delimitador sin cerrar, o un carácter inválido",
+      "explanation": "El código no es Rust sintácticamente válido. Corrige el error señalado antes de analizar el programa.",
+      "span": {
+        "start": 0,
+        "end": 0
+      },
+      "related": []
+    }
+  ]
+}

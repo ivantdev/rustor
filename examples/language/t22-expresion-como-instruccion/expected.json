@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_expression_statement",
+      "message": "Esta instrucción no tiene un efecto admitido por el subconjunto.",
+      "explanation": "Como instrucciones se admiten `let`, asignaciones `x = ...` o `*r = ...`, bloques, `println!` y `.push_str(\"...\")`.",
+      "span": {
+        "start": 31,
+        "end": 36
+      },
+      "related": []
+    }
+  ]
+}

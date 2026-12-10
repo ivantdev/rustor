@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_string_argument",
+      "message": "El argumento `a` debe ser un literal de cadena.",
+      "explanation": "`String::from` y `.push_str` solo reciben un literal como `\"hola\"`.",
+      "span": {
+        "start": 68,
+        "end": 69
+      },
+      "related": []
+    }
+  ]
+}

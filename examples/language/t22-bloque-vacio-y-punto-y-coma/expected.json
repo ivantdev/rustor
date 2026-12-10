@@ -1,0 +1,101 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 43
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 42
+        }
+      },
+      {
+        "id": "scope:1",
+        "parentId": "scope:0",
+        "blockId": "node:3",
+        "span": {
+          "start": 22,
+          "end": 24
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "x",
+        "mutable": false,
+        "type": "i32",
+        "scopeId": "scope:0",
+        "declarationId": "node:4",
+        "span": {
+          "start": 33,
+          "end": 34
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 42
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 42
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "block",
+            "id": "node:3",
+            "span": {
+              "start": 22,
+              "end": 24
+            },
+            "scopeId": "scope:1",
+            "statements": []
+          },
+          {
+            "kind": "let",
+            "id": "node:4",
+            "span": {
+              "start": 29,
+              "end": 39
+            },
+            "bindingId": "binding:0",
+            "name": "x",
+            "nameSpan": {
+              "start": 33,
+              "end": 34
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "integer",
+              "id": "node:5",
+              "span": {
+                "start": 37,
+                "end": 38
+              },
+              "value": 1
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

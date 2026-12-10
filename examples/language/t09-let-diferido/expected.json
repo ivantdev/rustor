@@ -1,0 +1,30 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "deferred_initialization",
+      "message": "Toda declaración `let` debe inicializarse en la misma instrucción.",
+      "explanation": "La declaración diferida (`let r;`) se necesita para ejemplos de referencias que escapan de su ámbito, que están fuera del núcleo.",
+      "span": {
+        "start": 16,
+        "end": 22
+      },
+      "related": []
+    },
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_borrow",
+      "message": "El préstamo `&x` no se admite en esta posición.",
+      "explanation": "Solo se admite tomar prestada una variable directamente al declarar: `let r = &x;` o `let r = &mut x;`.",
+      "span": {
+        "start": 65,
+        "end": 67
+      },
+      "related": []
+    }
+  ]
+}

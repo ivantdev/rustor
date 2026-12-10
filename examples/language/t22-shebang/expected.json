@@ -1,0 +1,18 @@
+{
+  "outcome": "analysis",
+  "ast": null,
+  "diagnostics": [
+    {
+      "origin": "subset",
+      "severity": "error",
+      "code": "unsupported_shebang",
+      "message": "La línea inicial `#!` (shebang) no forma parte del subconjunto.",
+      "explanation": "Elimina la primera línea; el programa se analiza como un único archivo Rust.",
+      "span": {
+        "start": 0,
+        "end": 20
+      },
+      "related": []
+    }
+  ]
+}
