@@ -12,3 +12,4 @@ export type ExpressionOf<K extends ExpressionKind> = Extract<Expression, { kind:
 export * from "./catalog.js";
 export * from "./diagnostics.js";
 export * from "./positions.js";
+export * from "./backend.js";

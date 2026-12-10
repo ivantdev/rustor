@@ -3,11 +3,15 @@ ARG NODE_IMAGE
 ARG CADDY_IMAGE
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
-RUN npm install --global pnpm@10.24.0
+RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts-web/package.json packages/contracts-web/package.json
+COPY packages/language-web/package.json packages/language-web/package.json
 RUN pnpm install --frozen-lockfile
 COPY apps/web apps/web
+COPY packages/contracts-web packages/contracts-web
+COPY packages/language-web packages/language-web
 RUN pnpm build
 
 FROM ${CADDY_IMAGE}

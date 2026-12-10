@@ -86,6 +86,6 @@ El fixture documental debe ser determinista ignorando IDs de petición y tiempos
 - Entradas/salidas y evidencia de validación forman parte de la entrega.
 - Cada persona puede explicar su componente y el contrato que consume.
 
-## Estado de evidencia hoy
+## Evidencia de diseño e implementación
 
-En la investigación previa se comprobaron siete fragmentos con `rustc 1.98.1`: Copy, move inválido, clone, último uso, conflicto compartido/mutable, dos mutables y referencia inválida. Los siete dieron lo esperado. Al preparar esta documentación también se compiló la fuente exacta del fixture de move: fue aceptada y se conservó su advertencia real de variable no usada. Se comprobaron hash, rangos y algunas invariantes de esa traza ilustrativa. La revisión documental del 5 de diciembre añade Rust y Podman; todavía no se ha probado Axum, el adaptador syn, la generación de contratos Rust→web ni el aislamiento efectivo. Esto no valida el parser, el motor, la API ni la UI: aún no existen. Los estados semánticos del fixture fueron escritos como ejemplo de contrato, no producidos por un motor implementado.
+En la investigación previa se comprobaron siete fragmentos con `rustc 1.98.1` para Copy, move inválido, clone, último uso, conflicto compartido/mutable, dos mutables y referencia inválida. Los siete dieron lo esperado. El compilador aceptó la fuente exacta del fixture de move con una advertencia de variable no usada. Los estados de ese fixture son un ejemplo de diseño. Consultar el [tablero](../specs/tareas.md#registro-de-evidencia-por-tarea) para distinguir esa investigación de las pruebas de implementación.

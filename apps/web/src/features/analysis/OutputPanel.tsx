@@ -1,3 +1,4 @@
+import type { Diagnostic, Snapshot } from '@rustor/contracts-web';
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +11,6 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { TabList } from '@/components/ui/TabList';
-import type { Diagnostic, Snapshot } from '@/integrations/contracts/trace.generated';
 
 import styles from './OutputPanel.module.css';
 

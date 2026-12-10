@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { rust } from '@codemirror/lang-rust';
 import { HighlightStyle, bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, RangeSet } from '@codemirror/state';
+import { Compartment, EditorState, RangeSet, Text } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -12,15 +12,15 @@ import {
   lineNumbers,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import type { Diagnostic, Snapshot, Span, Trace } from '@rustor/contracts-web';
 import { memo, useEffect, useMemo, useRef } from 'react';
-
-import type { Snapshot, Span, Trace } from '@/integrations/contracts/trace.generated';
 
 import { declarationSpans } from './annotations';
 
 import styles from './CodeEditor.module.css';
 
 type Props = {
+  diagnostics?: readonly Diagnostic[];
   trace?: Trace;
   step: Snapshot;
   source: string;
@@ -64,6 +64,9 @@ const editorTheme = EditorView.theme(
     '.cm-step': {
       borderBottom: '1px solid var(--primary)',
     },
+    '.cm-local-diagnostic': {
+      textDecoration: 'underline wavy var(--error)',
+    },
     '&.cm-focused': { outline: '2px solid var(--primary)', outlineOffset: '-2px' },
   },
   { dark: true },
@@ -75,6 +78,7 @@ class ExecutionGutter extends GutterMarker {
 const executionGutter = new ExecutionGutter();
 
 export const CodeEditor = memo(function CodeEditor({
+  diagnostics,
   source,
   readOnly,
   span,
@@ -136,7 +140,21 @@ export const CodeEditor = memo(function CodeEditor({
       : null;
     if (span && span.end > span.start) {
       marks.push(Decoration.line({ class: 'cm-current-step' }).range(lineStart!));
-      marks.push(Decoration.mark({ class: 'cm-step' }).range(offset(span.start), offset(span.end)));
+      const from = offset(span.start);
+      const to = offset(span.end);
+      if (from < to) marks.push(Decoration.mark({ class: 'cm-step' }).range(from, to));
+    }
+    for (const diagnostic of diagnostics ?? []) {
+      if (!diagnostic.span) continue;
+      const from = offset(diagnostic.span.start);
+      const to = offset(diagnostic.span.end);
+      if (from >= to) continue;
+      marks.push(
+        Decoration.mark({
+          class: 'cm-local-diagnostic',
+          attributes: { title: diagnostic.message },
+        }).range(from, to),
+      );
     }
     for (const binding of step.bindings) {
       const declaration = declarations.get(binding.id);
@@ -174,11 +192,17 @@ export const CodeEditor = memo(function CodeEditor({
     change.current = () => {};
     instance.dispatch({
       ...(current !== source
-        ? { changes: { from: 0, to: instance.state.doc.length, insert: source } }
+        ? {
+            changes: {
+              from: 0,
+              to: instance.state.doc.length,
+              insert: Text.of(source.split(/\r\n|\r|\n/)),
+            },
+          }
         : {}),
       effects: compartment.current.reconfigure(extensions),
     });
     change.current = previous;
-  }, [source, readOnly, span, declarations, step]);
+  }, [source, readOnly, span, declarations, step, diagnostics]);
   return <div className={styles.editor} ref={container} />;
 });

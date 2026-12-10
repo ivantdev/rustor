@@ -1,6 +1,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::positions::SourceIndex;
+use crate::required_nullable;
 use crate::span::Span;
 
 #[derive(
@@ -29,6 +31,7 @@ pub enum Severity {
 #[serde(deny_unknown_fields)]
 pub struct RelatedInformation {
     pub message: String,
+    #[serde(deserialize_with = "required_nullable")]
     pub span: Option<Span>,
 }
 
@@ -37,14 +40,25 @@ pub struct RelatedInformation {
 pub struct Diagnostic {
     pub origin: DiagnosticOrigin,
     pub severity: Severity,
+    #[serde(deserialize_with = "required_nullable")]
     pub code: Option<String>,
     pub message: String,
+    #[serde(deserialize_with = "required_nullable")]
     pub explanation: Option<String>,
+    #[serde(deserialize_with = "required_nullable")]
     pub span: Option<Span>,
     pub related: Vec<RelatedInformation>,
 }
 
 impl Diagnostic {
+    pub fn spans_within(&self, source: &SourceIndex) -> bool {
+        self.span.is_none_or(|span| source.is_valid_span(span))
+            && self
+                .related
+                .iter()
+                .all(|item| item.span.is_none_or(|span| source.is_valid_span(span)))
+    }
+
     pub fn is_error(&self) -> bool {
         self.severity == Severity::Error
     }

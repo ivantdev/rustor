@@ -1,6 +1,6 @@
 # Contratos entre componentes
 
-Versión inicial del contrato: `0.1`. Los tipos de este documento son especificación, no código ya implementado. La fuente de verdad será `crates/contracts`: tipos Serde y esquemas generados con Schemars. `packages/contracts-web` contendrá los JSON Schema y tipos TypeScript generados para la web, con validación Ajv. Las interfaces TypeScript siguientes describen el formato JSON, no una implementación duplicada. No mantener copias incompatibles a mano.
+La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema de lenguaje JSON Schema 2020-12, el esquema HTTP y de traza Draft 7, sus tipos TypeScript y los validadores Ajv. `pnpm contracts:generate` regenera los artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
 
 ## Reglas comunes
 
@@ -11,7 +11,7 @@ Versión inicial del contrato: `0.1`. Los tipos de este documento son especifica
 - La capa ANTLR convierte sus índices al convenio anterior; no presupone que el runtime cuente UTF-16. El adaptador Rust propuesto usa spans de `proc_macro2` con `span-locations`, convierte rangos de bytes UTF-8 a UTF-16 y se contrasta con fixtures. Rustc requiere su propia conversión de bytes UTF-8.
 - Probar posiciones con tildes, caracteres fuera del BMP y CRLF. Un diagnóstico sin rango usa `span: null`.
 - Cada traza registra versiones de contrato, gramática ANTLR, parser autoritativo, modelo y compilador.
-- `clientRevision` es un entero creciente por editor; el servidor lo devuelve pero no lo interpreta como autorización ni identidad global.
+- `clientRevision` es un entero creciente por editor entre cero y `Number.MAX_SAFE_INTEGER`. El servidor devuelve el mismo valor. La autorización y las identidades se resuelven por separado.
 
 ## Fuente, AST y parser
 
@@ -32,7 +32,11 @@ type ExpressionKind = 'integer' | 'boolean' | 'string_literal' | 'identifier'
 
 El AST incluye `program` y `main`, declaraciones con nombre/tipo opcional/mutabilidad/inicializador, asignaciones con destino, bloques con instrucciones y expresiones con operandos explícitos. Los literales de cadena son argumentos de las operaciones admitidas; no un tipo `&str` general. `binary` lleva operador de allowlist y dos operandos; no código ejecutable. `borrow` indica mutabilidad y binding destino resuelto. El resolvedor crea IDs de binding y liga identificadores a ellos; el motor no busca variables globalmente por texto.
 
-Los paréntesis pueden desaparecer del AST, conservando un rango que cubra la expresión. `let x = x` debe resolver el inicializador antes de introducir el binding nuevo cuando se admita shadowing; el núcleo rechaza nombres repetidos. El crate `language` y el paquete `language-web` exponen el formato AST normalizado y diagnósticos a través de adaptadores distintos; la UI nunca transporta objetos de contexto ANTLR por JSON o `postMessage`.
+El AST unificado adopta la representación que comparten los adaptadores `language` y `language-web`. `Program` incluye `main` y las tablas `scopes` y `bindings`. `main.body` es un bloque con `scopeId` y `statements`. El `span` de un bloque incluye sus llaves. `let` lleva `bindingId`, `name`, `nameSpan`, `mutable`, `typeAnnotation` e `initializer`. `assign` lleva `target` y `value`. El destino puede ser un identificador o una desreferencia con el identificador en `reference`. `print` incluye `format`, `pieces` del formato y `argument`, nulo cuando no hay argumento.
+
+`integer`, `boolean` y `string_literal` llevan `value`. `identifier` incluye `name` y `bindingId`. `clone` y `push_str` incluyen `receiver`. `push_str` y `string_from` contienen el literal en `argument`. `binary` lleva `operator` (`+`, `-`, `*`), `left` y `right`. `borrow` lleva `target` y `mutable`. `dereference` incluye `reference`. Los receptores, destinos y referencias son identificadores con rango propio.
+
+Los paréntesis se omiten y su rango se conserva en la expresión normalizada. Los nodos y ámbitos se numeran desde `node:0` y `scope:0` en preorden, y los bindings desde `binding:0` en orden de declaración. El resolvedor analiza el inicializador antes de introducir su binding. Un identificador no resuelto conserva `bindingId: null` para que rustc produzca el diagnóstico. El motor interpreta el AST después de la aceptación de rustc. Los consumidores tratan las identidades como opacas. Ver el [AST de referencia](../../examples/contracts/ast-move.json).
 
 ## API HTTP v1
 
@@ -46,7 +50,7 @@ Los paréntesis pueden desaparecer del AST, conservando un rango que cubra la ex
 }
 ```
 
-El cliente no elige rutas de archivos, flags de compilador, crates, comandos, imágenes ni edición. El servidor fija edición 2021. La petición no contiene AST autoritativo; el worker Rust del backend vuelve a procesar el texto exacto dentro del contenedor de análisis. ANTLR en el navegador no autoriza el programa. El uso de `syn` en servidor sigue siendo una propuesta por validar; ambos adaptadores se compararán con el corpus común.
+El servidor fija rutas, argumentos, compilador, imagen y edición 2021. La petición transporta el texto exacto. En el job, `syn` y la allowlist producen el AST autoritativo. El navegador usa ANTLR para el análisis local. Ambos adaptadores se comparan con el corpus común.
 
 Respuesta HTTP 200, unión discriminada por `outcome`:
 
@@ -59,7 +63,7 @@ Ambas variantes incluyen `contractVersion`, `requestId`, `clientRevision` y `sou
 
 ### GET `/api/v1/health`
 
-Devuelve versión de servicio, contrato, gramática, parser autoritativo, modelo, compilador, disponibilidad del runner y verificación del perfil Podman. HTTP 503 si no puede admitir análisis. No incluye rutas, secretos ni código fuente.
+Devuelve `serviceVersion`, `contractVersion`, `grammarRevision`, `backendParserRevision`, `modelVersion`, `compilerVersion`, `runnerAvailable` y `podmanProfileVerified`. Las cuatro versiones del worker son nulas si no hay un perfil verificado. Devuelve HTTP 503 si no puede admitir análisis por indisponibilidad del runner o del perfil.
 
 ### Errores de transporte/servicio
 
@@ -171,4 +175,6 @@ Las identidades referidas pueden aparecer en el snapshot actual o en uno anterio
 6. La salida de ámbito no libera otra vez un recurso que ya se movió.
 7. La UI no publica una traza que exceda límites o falle validación de contrato.
 
-Ver [ejemplo completo de move](ejemplos/traza-move.json). Es un fixture de diseño; `grammarRevision` contiene un marcador explícito hasta importar la gramática. También contiene `backendParserRevision: PENDING_PARSER_DECISION`: el parser Rust aún está en diseño. Los fixtures generados por implementación deberán registrar commit de gramática, versión del parser Rust y revisión de su adaptador reales.
+El [ejemplo completo de move](ejemplos/traza-move.json) conserva los marcadores de la fase de diseño. Las trazas del worker identifican la versión de ANTLR, las revisiones de la gramática original y del lexer de Rustor, y la versión del adaptador Rust.
+
+El paquete `@rustor/contracts-web` expone `isAnalyzeRequest`, `isDiagnostic`, `isProgram`, `readTrace` y `readAnalyzeResponse`. Pasar el texto original a los validadores de posiciones. La lectura de una traza comprueba el SHA-256 de los bytes UTF-8 con Web Crypto, disponible en HTTPS y en `localhost`. El consumidor compara la revisión recibida con la solicitud activa antes de publicar la traza.

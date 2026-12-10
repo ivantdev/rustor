@@ -1,18 +1,17 @@
-//! Contratos de Rustor compartidos por el adaptador `syn`, el adaptador de `rustc` y la web.
-//!
-//! La fuente de verdad del formato JSON son estos tipos; `export-contracts` genera el JSON Schema,
-//! el catálogo de rechazos del subconjunto y los límites que consume `packages/contracts-web`.
-
 pub mod analysis;
+pub mod api;
 pub mod ast;
 pub mod diagnostic;
 pub mod export;
 pub mod ids;
 pub mod limits;
 pub mod positions;
+pub mod source;
 pub mod span;
 pub mod subset;
+pub mod trace;
 pub mod validate;
+mod validation;
 
 pub use analysis::{LanguageAnalysis, LanguageResult, LanguageStage};
 pub use diagnostic::{Diagnostic, DiagnosticOrigin, RelatedInformation, Severity};
@@ -20,5 +19,38 @@ pub use ids::{BindingId, NodeId, ScopeId};
 pub use limits::{LimitExceeded, LimitKind, LANGUAGE_LIMITS};
 pub use positions::SourceIndex;
 pub use span::Span;
+pub use validation::{json_len_within, ContractError};
 
-pub const CONTRACT_VERSION: &str = "0.1";
+use schemars::JsonSchema;
+use serde::{Deserialize, Deserializer, Serialize};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+pub enum ContractVersion {
+    #[serde(rename = "0.1")]
+    V0_1,
+}
+
+pub const CONTRACT_VERSION: ContractVersion = ContractVersion::V0_1;
+
+impl ContractVersion {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::V0_1 => "0.1",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+pub enum Edition {
+    #[serde(rename = "2021")]
+    Rust2021,
+}
+
+// Nullable contract fields must be present even when their value is null.
+fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+}

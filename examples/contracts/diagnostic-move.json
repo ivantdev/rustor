@@ -1,0 +1,9 @@
+{
+  "origin": "rustc",
+  "severity": "warning",
+  "code": "unused_variables",
+  "message": "unused variable: `s2`",
+  "explanation": null,
+  "span": { "start": 55, "end": 57 },
+  "related": [{ "message": "La variable se declara aquí.", "span": { "start": 55, "end": 57 } }]
+}

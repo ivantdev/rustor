@@ -14,7 +14,7 @@ export default defineConfig({
             { name: 'editor', test: /node_modules.*(@codemirror|@lezer)/ },
             {
               name: 'validation',
-              test: /node_modules.*(ajv|fast-uri|fast-deep-equal|json-schema-traverse)/,
+              test: /contracts-web[\\/]generated[\\/](language-validator|validators)\.js$/,
             },
           ],
         },

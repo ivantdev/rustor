@@ -1,3 +1,4 @@
+import type { Trace } from '@rustor/contracts-web';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -14,6 +15,7 @@ import { Suspense, lazy, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { TabList } from '@/components/ui/TabList';
+import { useLanguageAnalysis } from '@/features/analysis/hooks/useLanguageAnalysis';
 import { OutputPanel } from '@/features/analysis/OutputPanel';
 import { CodeEditor } from '@/features/editor/CodeEditor';
 import { Inspector } from '@/features/memory/Inspector';
@@ -22,15 +24,22 @@ import { useTraceSession } from '@/features/trace/hooks/useTraceSession';
 import { Playback } from '@/features/trace/Playback';
 import borrow from '@/fixtures/borrow.json';
 import move from '@/fixtures/move.json';
-import type { Trace } from '@/integrations/contracts/trace.generated';
 
 import styles from './WorkspacePage.module.css';
 
 const MemoryCanvas = lazy(() => import('@/features/memory/MemoryCanvas'));
+const localLimitLabels = {
+  source_bytes: 'tamaño de la fuente en bytes',
+  ast_nodes: 'número de nodos del AST',
+  nesting_depth: 'profundidad del AST',
+};
 
 export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
   const model = useTraceSession(initialTrace);
   const { session, trace, step, selectedId, stale, notice, busy, currentDiagnostics } = model;
+  const local = useLanguageAnalysis(session.draft, session.revision);
+  const localResult = local.status === 'ready' ? local.result : null;
+  const localAnalysis = localResult?.outcome === 'analysis' ? localResult : null;
   const [view, setView] = useState('memory');
   const [editorMode, setEditorMode] = useState<'draft' | 'trace'>('draft');
   const [example, setExample] = useState('move');
@@ -214,6 +223,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             </Button>
           </div>
           <CodeEditor
+            diagnostics={editorMode === 'draft' ? localAnalysis?.diagnostics : undefined}
             source={shownSource}
             readOnly={editorMode === 'trace'}
             span={shownSpan}
@@ -235,11 +245,42 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             <code>{trace.snapshots.length} pasos</code>
           </div>
           <details className={styles.localAnalysis}>
-            <summary>Validación local no disponible</summary>
-            <p>
-              El coloreado ayuda a leer el código, pero no valida sintaxis ni reglas de propiedad.
-              Pulsa Analizar para solicitar la comprobación del programa.
-            </p>
+            <summary>Validación local (ANTLR)</summary>
+            {local.status === 'pending' ? <p>Revisando el borrador…</p> : null}
+            {local.status === 'unavailable' ? <p>Validación local no disponible.</p> : null}
+            {localResult?.outcome === 'limit_exceeded' ? (
+              <p>
+                El borrador supera el límite local de {localLimitLabels[localResult.limit]} (
+                {localResult.maximum}).
+              </p>
+            ) : null}
+            {localAnalysis ? (
+              localAnalysis.diagnostics.length ? (
+                <ul>
+                  {localAnalysis.diagnostics.map(({ code, message, span }, index) => (
+                    <li key={index}>
+                      {code ? <code>{code} </code> : null}
+                      {message}
+                      {span ? (
+                        <small>
+                          {' '}
+                          · Rango UTF-16 [{span.start}, {span.end})
+                        </small>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Validación de sintaxis y soporte completada para el borrador.</p>
+              )
+            ) : null}
+            {localAnalysis?.ast ? (
+              <details>
+                <summary>AST normalizado</summary>
+                <pre>{JSON.stringify(localAnalysis.ast, null, 2)}</pre>
+              </details>
+            ) : null}
+            <p>Pulsa Analizar para solicitar la compilación y la traza al servidor.</p>
           </details>
         </section>
         <section

@@ -1,6 +1,5 @@
+import type { Snapshot } from '@rustor/contracts-web';
 import { type Edge, MarkerType, type Node } from '@xyflow/react';
-
-import type { Snapshot } from '@/integrations/contracts/trace.generated';
 
 import { type MemoryField, bindingFields, bindingName, scopeName, utf8Bytes } from './presentation';
 

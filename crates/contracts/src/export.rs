@@ -1,9 +1,14 @@
+use schemars::generate::{Contract, SchemaSettings};
+use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
-use crate::analysis::LanguageResult;
-use crate::limits::LANGUAGE_LIMITS;
+use crate::analysis::{LanguageResult, GRAMMAR_REVISION};
+use crate::api::{AnalyzeRequest, AnalyzeResponse, ErrorResponse, HealthResponse};
+use crate::diagnostic::Diagnostic;
+use crate::limits::{self, LANGUAGE_LIMITS};
 use crate::subset::{CatalogEntry, CATALOG};
+use crate::trace::Trace;
 use crate::CONTRACT_VERSION;
 
 /// Archivo generado: nombre relativo y contenido JSON con salto de línea final.
@@ -17,6 +22,7 @@ pub struct GeneratedFile {
 #[serde(rename_all = "camelCase")]
 struct Catalog<'a> {
     contract_version: &'a str,
+    grammar_revision: &'a str,
     entries: &'a [CatalogEntry],
 }
 
@@ -50,7 +56,8 @@ pub fn language_schema() -> Value {
         object.insert(
             "$id".to_owned(),
             Value::String(format!(
-                "https://rustor.local/contracts/{CONTRACT_VERSION}/language.schema.json"
+                "https://rustor.local/contracts/{}/language.schema.json",
+                CONTRACT_VERSION.as_str()
             )),
         );
         object.insert(
@@ -59,6 +66,47 @@ pub fn language_schema() -> Value {
         );
     }
     schema
+}
+
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct ContractTypes {
+    request: AnalyzeRequest,
+    response: AnalyzeResponse,
+    health: HealthResponse,
+    error: ErrorResponse,
+    diagnostic: Diagnostic,
+    trace: Trace,
+}
+
+fn backend_schema() -> Value {
+    let mut schema = SchemaSettings::draft07()
+        .with(|settings| settings.contract = Contract::Serialize)
+        .into_generator()
+        .into_root_schema_for::<ContractTypes>()
+        .to_value();
+    schema["$id"] = json!(format!("urn:rustor:contract:{}", CONTRACT_VERSION.as_str()));
+    normalize_integer_formats(&mut schema);
+    schema
+}
+
+// JSON Schema consumers use standard integer bounds rather than Rust's format names.
+fn normalize_integer_formats(schema: &mut Value) {
+    match schema {
+        Value::Object(fields) => {
+            if let Some(format @ ("int32" | "uint32" | "uint64")) =
+                fields.get("format").and_then(Value::as_str)
+            {
+                if format == "uint32" {
+                    fields.entry("maximum").or_insert(json!(u32::MAX));
+                }
+                fields.remove("format");
+            }
+            fields.values_mut().for_each(normalize_integer_formats);
+        }
+        Value::Array(items) => items.iter_mut().for_each(normalize_integer_formats),
+        _ => {}
+    }
 }
 
 pub fn generated_files() -> Result<Vec<GeneratedFile>, serde_json::Error> {
@@ -70,13 +118,29 @@ pub fn generated_files() -> Result<Vec<GeneratedFile>, serde_json::Error> {
         GeneratedFile {
             name: "subset-catalog.json",
             contents: pretty(&Catalog {
-                contract_version: CONTRACT_VERSION,
+                contract_version: CONTRACT_VERSION.as_str(),
+                grammar_revision: GRAMMAR_REVISION,
                 entries: CATALOG,
             })?,
         },
         GeneratedFile {
             name: "limits.json",
             contents: pretty(&LANGUAGE_LIMITS)?,
+        },
+        GeneratedFile {
+            name: "contract.schema.json",
+            contents: pretty(&backend_schema())?,
+        },
+        GeneratedFile {
+            name: "backend-limits.json",
+            contents: pretty(&json!({
+                "sourceBytes": limits::SOURCE_BYTES,
+                "astNodes": limits::MAX_AST_NODES,
+                "astDepth": limits::MAX_NESTING_DEPTH,
+                "snapshots": limits::SNAPSHOTS,
+                "stdoutBytes": limits::DIDACTIC_STDOUT_BYTES,
+                "traceBytes": limits::TRACE_BYTES,
+            }))?,
         },
     ])
 }

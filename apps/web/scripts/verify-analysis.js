@@ -1,4 +1,4 @@
-// Browser integration with controlled HTTP doubles. No compiler/runner is exercised.
+// Real Worker in Chrome and controlled HTTP doubles. No compiler/runner is exercised here.
 async (page) => {
   const checks = [];
   const assert = (condition, label) => { if (!condition) throw new Error(label); checks.push(label); };
@@ -46,10 +46,11 @@ async (page) => {
   await page.unroute('**/api/v1/analyze');
   const prefix = '// á 😀\r\n';
   const unicode = { ...fixture, source: prefix + fixture.source.replaceAll('\n', '\r\n') };
-  unicode.sourceSha256 = await page.evaluate(async source => {
+  const hashSource = source => page.evaluate(async source => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
     return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
-  }, unicode.source);
+  }, source);
+  unicode.sourceSha256 = await hashSource(unicode.source);
   const map = span => span ? { start: prefix.length + fixture.source.slice(0, span.start).replaceAll('\n', '\r\n').length, end: prefix.length + fixture.source.slice(0, span.end).replaceAll('\n', '\r\n').length } : null;
   unicode.snapshots = fixture.snapshots.map(s => ({ ...s, span: map(s.span) }));
   unicode.diagnostics = fixture.diagnostics.map(d => ({ ...d, span: map(d.span), related: d.related.map(r => ({ ...r, span: map(r.span) })) }));
@@ -59,6 +60,29 @@ async (page) => {
   await page.getByRole('button', { name: 'Fuente de la traza', exact: true }).click();
   assert((await page.locator('.cm-step').innerText()) === 'let s2 = s1;', 'UTF-16 highlight matches CRLF and astral Unicode source');
   await page.screenshot({ path: 'output/playwright/unicode-source.png' });
+  await page.getByText('Validación local (ANTLR)', { exact: true }).click();
+  await page.getByText('Validación de sintaxis y soporte completada para el borrador.').waitFor();
+  await page.getByText('AST normalizado', { exact: true }).click();
+  assert(JSON.parse(await page.locator('details details pre').textContent()).id === 'node:0', 'real Worker returns a normalized AST');
+
+  const invalidSource = '// á 😀\r\nfn main() { let n = @; }\r\n';
+  const invalidDraft = {
+    ...unicode, source: invalidSource, sourceSha256: await hashSource(invalidSource), diagnostics: [],
+    snapshots: unicode.snapshots.map(step => ({ ...step, span: null })),
+  };
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'unicode-draft.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalidDraft)),
+  });
+  await page.getByRole('status').filter({ hasText: 'Traza importada y validada.' }).waitFor();
+  const start = invalidSource.indexOf('@');
+  await page.getByText(`Rango UTF-16 [${start}, ${start + 1})`).first().waitFor();
+  assert(await page.locator('.cm-local-diagnostic').count() === 0, 'draft diagnostics do not mark the trace source');
+  await page.getByRole('button', { name: 'Borrador', exact: true }).click();
+  await page.locator('.cm-local-diagnostic').filter({ hasText: '@' }).first().waitFor();
+  assert(true, 'local UTF-16 diagnostic highlights the correct token with CRLF');
+  await editor.fill('fn main() { let n = 2; }');
+  await page.getByText('Validación de sintaxis y soporte completada para el borrador.').waitFor();
+  assert(await page.locator('.cm-local-diagnostic').count() === 0, 'revised draft clears the earlier local diagnostic');
   await page.unroute('**/api/v1/analyze');
   return checks;
 }

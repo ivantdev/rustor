@@ -1,3 +1,4 @@
+import type { Snapshot } from '@rustor/contracts-web';
 import {
   Background,
   BackgroundVariant,
@@ -12,7 +13,6 @@ import { Focus, Minus, Plus, Scan } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import type { Snapshot } from '@/integrations/contracts/trace.generated';
 
 import { type MemoryNode, createScene } from './scene';
 

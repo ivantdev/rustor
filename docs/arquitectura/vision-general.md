@@ -9,7 +9,7 @@ flowchart TD
     E -->|source + revision| API[Contenedor API Rust: Axum y Tokio]
     API --> H[Runner privado Rust en el host]
     H --> J[Contenedor Podman efímero por análisis]
-    J --> P[Parser Rust propuesto: syn y allowlist]
+    J --> P[Parser Rust con syn y allowlist]
     P --> R[rustc: metadata y diagnósticos]
     R -->|aceptado| M[Motor didáctico Rust dentro del trabajo]
     R -->|rechazado| D[Diagnósticos reales]
@@ -19,7 +19,7 @@ flowchart TD
     D --> E
 ```
 
-El análisis sintáctico existe en ambos extremos por motivos distintos. ANTLR TypeScript permanece en el navegador; `syn` se propone para el backend Rust, sujeto al spike de D1. Los dos adaptadores comparten contrato y corpus, no implementación. En el navegador da respuesta inmediata; en el backend asegura que el código validado por `rustc` sea exactamente el que el motor interpreta. La API recibe fuente, no un AST autoritativo del cliente. Un cliente externo no puede saltarse la allowlist omitiendo el análisis del navegador.
+El navegador usa ANTLR TypeScript para dar respuesta inmediata y el job usa `syn` para el análisis autoritativo. Ambos adaptadores comparten contrato y corpus. La API recibe el texto fuente. El job aplica la allowlist, compila esos mismos bytes con `rustc` y entrega el AST aceptado al motor.
 
 ## Pipeline del backend
 
@@ -82,17 +82,18 @@ Los nodos no son conectables ni borrables por el usuario. La selección inspecci
 
 Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con invalidación visual y pestaña de eventos históricos en el inspector, sin checkbox de historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
 
-## Estructura futura del monorepo
+## Estructura del monorepo
 
 ```text
 apps/web/                  React, editor, Web Worker local y reproductor
 crates/api/                Axum/Tokio, admisión y respuesta
 crates/contracts/          Serde/Schemars: tipos AST/API/traza y exportador de esquemas
-crates/language/           Adaptador Rust propuesto con syn, normalización y allowlist
+crates/language/           Adaptador Rust con syn, normalización y allowlist
 crates/engine/             Valores, scopes, operaciones y snapshots en Rust
 crates/compiler/           Adaptador rustc y normalización de diagnósticos
 crates/job/                Worker aislado: parser, compilador y motor
 crates/runner/             Servicio privado del host y control fijo de Podman
+crates/runner/protocol/    Protocolo privado compartido por API, runner y job
 packages/language-web/     .g4, bases, generados y Visitor ANTLR TypeScript
 packages/contracts-web/    JSON Schema y tipos TypeScript generados; validación Ajv
 infra/containers/          Containerfiles API/job y perfil fijo de aislamiento
@@ -102,6 +103,6 @@ docs/                      Contexto, arquitectura, investigación y requisitos c
 docs/specs/                Entregas, AC, tareas, evidencias y plan de implementación
 ```
 
-Esta estructura sigue siendo el diseño completo; `apps/web/` y la preparación de `infra/` ya existen, mientras los crates y paquetes compartidos siguen pendientes. Cargo agrupa los crates Rust y pnpm la web. Las dependencias apuntan hacia contratos; el motor consume nuestro AST, sin depender de React, Axum ni clases ANTLR/syn. Los tipos TypeScript se generan desde los contratos Rust. La API no controla Podman directamente ni ejecuta el parser en su proceso HTTP.
+Cargo agrupa los crates Rust y pnpm los paquetes web. El motor consume el AST de contratos; el frontend usa los tipos y validadores generados desde Rust. La API habla con el runner, que controla Podman. El job ejecuta el parser, el compilador y el motor en el contenedor. El [tablero](../specs/tareas.md) registra la verificación de cada componente.
 
 El protocolo privado del runner admite fuente, revisión y deadline, y cancelación de IDs internos. No admite comandos, rutas o configuración del contenedor. El detalle de aislamiento y presupuestos está en [operación](operacion-backend.md).

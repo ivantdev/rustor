@@ -2,7 +2,30 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado: frontend inicial de C implementado, actualizado el 10 de diciembre de 2026.** La web funciona con demos manuales y un cliente HTTP preparado. El repositorio incluye los paquetes de contratos, análisis ANTLR/syn y adaptador rustc de A; su conexión con la interfaz y la API/motor Rust siguen pendientes. Ver [manual de la web](apps/web/README.md) y [evidencia de C](docs/calidad/avance-c.md). Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
+**Estado del desarrollo.** Rustor integra el parser ANTLR/syn de A, el backend y el motor didáctico de B y la interfaz web de C. El [tablero](docs/specs/tareas.md) registra el alcance probado y las comprobaciones pendientes del aislamiento en Podman. El plan contempla siete días y ocho horas humanas por integrante. Consultar el [manual de la web](apps/web/README.md) para arrancar el editor y conectarlo a la API.
+
+## Verificación local
+
+Usar Linux para las pruebas de sockets, Rust **1.98.1** mediante `rustup`, Node.js **22.22.0** y pnpm **11.25.0**. Los archivos `rust-toolchain.toml`, `.node-version`, `Cargo.lock` y `pnpm-lock.yaml` documentan las versiones.
+
+```sh
+pnpm install --frozen-lockfile
+cargo build --workspace --locked
+cargo test --workspace --locked
+pnpm contracts:check
+pnpm check:web
+pnpm build
+pnpm test:web
+```
+
+Después de editar los tipos Rust, ejecutar `pnpm contracts:generate` para regenerar los esquemas, tipos y validadores de `@rustor/contracts-web`. `pnpm test:web` comprueba los contratos y el corpus de paridad ANTLR/syn. Con Java 21 se puede verificar la generación de ANTLR con estos comandos.
+
+```sh
+pnpm --filter @rustor/language-web fetch:antlr
+pnpm --filter @rustor/language-web check:generated
+```
+
+Los requisitos para arrancar la API y preparar la imagen con el worker están en [operación del backend](docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
 
 ## Decisiones acordadas
 
@@ -11,7 +34,7 @@ Nombre provisional. Visualizador web educativo de un subconjunto de Rust para ex
 - React + Vite + SWC, TypeScript estricto, CodeMirror y React Flow para la interfaz.
 - ANTLR 4.13.2, destino TypeScript, con lexer, parser y Visitor.
 - Axum + Tokio para API y orquestación; Serde + Schemars para contratos y tipos web generados.
-- Parser autoritativo Rust: `syn` propuesto, pendiente de validar frente al Visitor ANTLR del navegador.
+- Parser autoritativo Rust con `syn` y AST contrastado con el Visitor ANTLR mediante el corpus común.
 - API en contenedor Podman; runner privado en el host y un contenedor efímero acotado por análisis.
 - `rustc` estable en un runner aislado para validar compilación y obtener diagnósticos reales.
 - Motor didáctico propio en backend para generar la traza del subconjunto admitido.
@@ -60,7 +83,7 @@ Generar el parser, validar un programa con `rustc` y mostrar una traza mínima d
 
 ## Pendientes administrativos
 
-Asignar nombres a los roles A/B/C, obtener el visto bueno del profesor, confirmar fecha de entrega y elegir el destino de alojamiento. No se han contratado servicios ni publicado el proyecto.
+Registrar los nombres de A/B/C y la referencia formal al visto bueno que confirmó el equipo. Quedan por confirmar la fecha de entrega y el destino de alojamiento.
 
 ## Trabajo con agentes
 

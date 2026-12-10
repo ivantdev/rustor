@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import move from '@/fixtures/move.json';
 
 import { analyzeSource } from './client';
-import { validateDiagnostics } from './diagnostics';
 
 afterEach(() => vi.unstubAllGlobals());
 const signal = () => new AbortController().signal;
@@ -52,22 +51,27 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
     await expect(analyzeSource('😀'.repeat(4097), 1, signal())).rejects.toThrow('16 KiB');
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it('accepts authentic diagnostic variants and rejects invalid spans', async () => {
+  it('accepts the diagnostic envelope and rejects invalid spans', async () => {
+    const { trace, ...header } = body();
+    const diagnostics = {
+      ...header,
+      outcome: 'diagnostics',
+      stage: 'compile',
+      diagnostics: trace.diagnostics,
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(diagnostics)));
+    expect((await analyzeSource(move.source, 1, signal())).outcome).toBe('diagnostics');
+
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
         Response.json({
-          ...body(),
-          outcome: 'diagnostics',
-          stage: 'compile',
-          diagnostics: move.diagnostics,
+          ...diagnostics,
+          diagnostics: [{ ...trace.diagnostics[0], span: { start: 0, end: 999 } }],
         }),
       ),
     );
-    expect((await analyzeSource(move.source, 1, signal())).outcome).toBe('diagnostics');
-    expect(() =>
-      validateDiagnostics([{ ...move.diagnostics[0], span: { start: 0, end: 999 } }], 3),
-    ).toThrow();
+    await expect(analyzeSource(move.source, 1, signal())).rejects.toThrow('contrato');
   });
   it('propagates cancellation to fetch', async () => {
     const controller = new AbortController();

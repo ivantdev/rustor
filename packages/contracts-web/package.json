@@ -7,19 +7,21 @@
   "exports": {
     ".": "./src/index.ts",
     "./validate": "./src/validate.ts",
+    "./schema.json": "./generated/contract.schema.json",
     "./generated/*": "./generated/*"
   },
   "scripts": {
-    "generate": "node scripts/generate-types.mjs",
-    "check:generated": "node scripts/generate-types.mjs --check",
+    "generate": "node scripts/generate.mjs && node scripts/generate-types.mjs",
+    "check:generated": "node scripts/generate.mjs --check && node scripts/generate-types.mjs --check",
     "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run"
   },
   "dependencies": {
     "ajv": "8.20.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.12",
+    "@types/node": "22.19.7",
     "json-schema-to-typescript": "16.0.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

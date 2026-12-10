@@ -1,4 +1,4 @@
-import type { Snapshot } from '@/integrations/contracts/trace.generated';
+import type { Snapshot } from '@rustor/contracts-web';
 
 import { bindingFields, bindingName, scopeName, utf8Bytes } from './presentation';
 import { stateLabel } from './scene';

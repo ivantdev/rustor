@@ -5,7 +5,6 @@
   "ignorePatterns": [
     "dist/**",
     "src/fixtures/**",
-    "src/integrations/contracts/**",
     "public/licenses/**",
     "README.md",
     "AGENTS.md",

@@ -3,16 +3,8 @@
 // No editar a mano: ejecute pnpm --filter @rustor/language-web generate.
 // noinspection ES6UnusedImports,JSUnusedGlobalSymbols,JSUnusedLocalSymbols
 
-import {
-	ATN,
-	ATNDeserializer, DecisionState, DFA, FailedPredicateException,
-	RecognitionException, NoViableAltException, BailErrorStrategy,
-	Parser, ParserATNSimulator,
-	RuleContext, ParserRuleContext, PredictionMode, PredictionContextCache,
-	TerminalNode, RuleNode,
-	Token, TokenStream,
-	Interval, IntervalSet
-} from 'antlr4';
+import { ATN, ATNDeserializer, DFA, FailedPredicateException, RecognitionException, NoViableAltException, BailErrorStrategy, Parser, ParserATNSimulator, RuleContext, ParserRuleContext, PredictionMode, PredictionContextCache, TerminalNode, RuleNode, Token, Interval, IntervalSet } from "antlr4";
+import type { DecisionState, TokenStream } from "antlr4";
 import RustParserVisitor from "./RustParserVisitor.js";
 
 // for running tests with parameters, TODO: discuss strategy for typed parameters in CI

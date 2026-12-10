@@ -1,6 +1,5 @@
 import { rustLanguage } from '@codemirror/lang-rust';
-
-import type { Span, Trace } from '@/integrations/contracts/trace.generated';
+import type { Span, Trace } from '@rustor/contracts-web';
 
 // Lezer only locates declaration tokens for presentation; it is not the ANTLR analysis.
 // Match the first snapshot span by identity, so shadowed names are never conflated.

@@ -1,6 +1,6 @@
 # Operación del backend con Podman
 
-Diseño actualizado el 5 de diciembre de 2026, pendiente de implementación. Los presupuestos son decisiones iniciales del producto, no mediciones. Los contenedores comparten el kernel del host: esta arquitectura reduce exposición y consumo, pero no ofrece aislamiento equivalente a una máquina virtual.
+La API y el runner del rol B implementan los presupuestos de este documento. El perfil efectivo debe validarse con el worker y la imagen del rol C. Los contenedores comparten el kernel del host.
 
 ## Topología adoptada
 
@@ -23,7 +23,7 @@ Cada análisis ocurre en un contenedor separado de la API; no comparte pod, red,
 ## Qué se ejecuta en el trabajo
 
 1. Un worker Rust recibe una petición JSON acotada por stdin, conserva los bytes de fuente y calcula su hash.
-2. Analiza con el parser Rust propuesto (`syn`), construye nuestro AST y aplica allowlist. No se confía en el análisis del navegador.
+2. Analiza con el adaptador Rust de `syn`, construye el AST compartido y aplica la allowlist.
 3. Escribe únicamente `/work/main.rs` y llama a `rustc` con argumentos fijos como array, sin shell: edición 2021, metadata, diagnósticos JSON y salida bajo `/work`.
 4. Si compila, el motor Rust genera snapshots completos; si falla, se devuelven diagnósticos, no una traza válida.
 5. El runner recoge salida limitada, registra resultado y elimina contenedor y recursos temporales.
@@ -43,18 +43,18 @@ El worker es código del proyecto, no el binario del usuario. La primera versió
 
 ## Perfil fijo del contenedor de análisis
 
-El runner construirá argumentos equivalentes a este perfil; no es todavía un comando probado:
+El runner construye la receta en `crates/runner/src/podman.rs`. La puesta en marcha con la imagen real requiere las comprobaciones de C4.
 
 | Control | Configuración prevista |
 | --- | --- |
-| Identidad | Podman rootless; worker con UID/GID no root en la imagen |
-| Red y namespaces | `--network=none`; namespaces privados, sin host ni pod compartido |
+| Identidad | Podman rootless, espacio de usuarios propio y worker con UID/GID `10001:10001` |
+| Red y namespaces | `--network=none`; namespaces privados y `--ipc=none` para omitir el montaje de `/dev/shm` |
 | Privilegios | `--cap-drop=ALL`, `--security-opt=no-new-privileges`; seccomp y SELinux/AppArmor habilitados según host |
 | Sistema de archivos | `--read-only --read-only-tmpfs=false`; sin bind mounts de fuente/proyecto; stdin entrega la fuente |
 | Temporal | Solo `/work` escribible: tmpfs 64 MiB, `nodev,nosuid,noexec`, propietario del worker; `TMPDIR=/work` |
-| Recursos | `--cpus=1 --memory=512m --pids-limit=64`; política de swap acotada comprobada en el host |
+| Recursos | `--cpus=1 --memory=512m --pids-limit=64`; 64 MiB adicionales de swap, verificados con `memory.swap.max` |
 | Duración | `--timeout=15` para el contenedor completo y watchdog independiente del runner |
-| Imagen y salida | Digest fijo, `--pull=never`, sin reinicios; captura acotada por pipes y logging del trabajo deshabilitado |
+| Imagen y salida | Digest de la imagen de la plataforma, `--pull=never`, reinicio desactivado y captura acotada por pipes con `--log-driver=none` |
 
 El `noexec` de `/work` es compatible con emitir metadata; no con ejecutar un binario allí. El sysroot queda legible y la imagen es inmutable. El perfil debe probarse con el compilador real antes de afirmar que funciona.
 
@@ -88,6 +88,30 @@ La API propaga cierre de conexión y deadline al runner. El runner conserva el I
 Conservar el resultado de salida/OOM antes de eliminar permite distinguir error de compilación, recursos y fallo de infraestructura. Los streams se drenan o cortan de forma controlada para evitar bloqueos. La liberación del cupo ocurre después de confirmar limpieza, con un presupuesto operativo acotado separado del tiempo de respuesta.
 
 Cada contenedor lleva etiquetas internas y fecha de creación. Al arrancar el runner y periódicamente, se eliminan sus trabajos huérfanos por ID/etiqueta y antigüedad; nunca se usa `podman system prune` sobre recursos ajenos. El watchdog y `--timeout` se complementan si se cae la API o el runner.
+
+## Protocolo Unix del runner
+
+Cada trama contiene cuatro bytes de longitud sin signo en orden de red y un objeto JSON UTF-8 de esa longitud. Una conexión privada sirve para una consulta `health` o un análisis. La primera petición usa `operation` como discriminante.
+
+| Mensaje de API a runner | Campos adicionales |
+| --- | --- |
+| `health` | Ninguno |
+| `analyze` | `request` del contrato HTTP y `deadlineUnixMs` absoluto |
+| `cancel` | `jobId` que el runner entregó en esa conexión |
+
+El runner responde con `kind: health` y `profile` (versiones o nulo), `kind: admitted` con `jobId`, `kind: analyzed` con el resultado del worker o `kind: failed` con un código del contrato. Un `cancel` con otro ID no cambia el trabajo ajeno. El EOF también cancela. El límite de entrada es `6 × 16 KiB + 2 KiB` para el formato JSON. Las tramas de control admiten hasta 1 KiB y la respuesta final hasta `9 MiB + 2 KiB`. Una longitud inválida se rechaza antes de reservar el cuerpo.
+
+El job recibe por stdin una trama con `request`, `jobId` y `deadlineUnixMs`. Su stdout entrega un objeto JSON `trace`, `diagnostics` o `failed`; stderr se drena dentro del mismo presupuesto y se descarta. El supervisor crea y conserva el ID real del contenedor, confirma su eliminación y retiene el cupo si la limpieza sigue pendiente. El barrido siguiente vuelve a verificar esos IDs y restaura admisión cuando el perfil es válido.
+
+## Ejecución local y ensamblaje
+
+Construir la API y el runner con `cargo build --workspace --locked`. Ejecutar las pruebas de [bootstrap](../../README.md#verificación-local-del-backend) con permiso para abrir sockets Unix y TCP en loopback.
+
+- **Lenguaje y compilación.** El binario `rustor-job` enlaza `rustor-language`, `rustor-compiler` y `rustor-engine`. `probe` comprueba los controles efectivos y analiza un `main` vacío con los adaptadores reales antes de informar versiones. `analyze` verifica el perfil antes de leer la fuente y ejecuta parseo, compilación y modelo con sus respectivos plazos. El adaptador de compilación escribe y elimina los artefactos en `/work` y distingue diagnósticos, límites, timeout e indisponibilidad.
+- **Imagen y servicio del runner.** La imagen instala `rustor-job` como `/usr/local/bin/rustor-job` y contiene el sysroot de la toolchain fijada. `RUSTOR_RUSTC` permite que la configuración de la imagen indique la ruta absoluta al compilador real. Por defecto se usa `/usr/local/bin/rustc`. `RUSTOR_JOB_IMAGE` apunta al digest local de la imagen de la plataforma. Ejecutar `target/debug/rustor-runner` bajo la cuenta rootless dedicada con `RUSTOR_RUNNER_SOCKET` apuntando a una ruta absoluta dentro de un directorio propio (por ejemplo, modo `0750`). El runner crea el socket con modo `0660`. Mantener una instancia por cuenta y almacenamiento Podman.
+- **API.** Ejecutar `target/debug/rustor-api` con `RUSTOR_RUNNER_SOCKET` apuntando al mismo socket. `RUSTOR_API_ADDR` vale `127.0.0.1:3000` por defecto. La integración con el contenedor y el proxy define la dirección de escucha adecuada. `curl -i http://127.0.0.1:3000/api/v1/health` muestra si el runner e imagen están disponibles.
+
+La API y el runner pueden arrancar cuando falta la imagen o Podman. En ese estado `/api/v1/health` y una petición válida a `/api/v1/analyze` responden 503. Las pruebas de sockets incluyen un runtime de test que enlaza los tres adaptadores reales para fixtures de move y uso tras move. La comprobación del ciclo de vida con la imagen Podman se registra en C4 e I1/I2.
 
 ## Publicación y privacidad
 

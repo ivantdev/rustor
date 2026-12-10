@@ -34,8 +34,7 @@ const SYNTAX_ERROR_CODE = "syntax_error";
 const SYNTAX_EXPLANATION =
   "El código no es Rust sintácticamente válido. Corrige el error señalado antes de analizar el programa.";
 
-/** Revisión del adaptador web; se registra como `grammarRevision` en cada traza. */
-export const GRAMMAR_REVISION = "rustor-language-web 0.1.0 (ANTLR 4.13.2, grammars-v4 3905400)";
+export { GRAMMAR_REVISION } from "@rustor/contracts-web";
 
 class ParserErrorCollector implements ErrorListener<Token> {
   first: SyntaxProblem | null = null;

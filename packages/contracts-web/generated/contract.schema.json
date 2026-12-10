@@ -1,0 +1,1130 @@
+{
+  "$id": "urn:rustor:contract:0.1",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Allocation": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/AllocationKind"
+        },
+        "ownerBindingId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/definitions/AllocationState"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "ownerBindingId",
+        "content"
+      ],
+      "type": "object"
+    },
+    "AllocationKind": {
+      "enum": [
+        "string"
+      ],
+      "type": "string"
+    },
+    "AllocationState": {
+      "enum": [
+        "allocated",
+        "freed"
+      ],
+      "type": "string"
+    },
+    "AnalysisStage": {
+      "enum": [
+        "syntax",
+        "support",
+        "compile",
+        "model"
+      ],
+      "type": "string"
+    },
+    "AnalyzeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "clientRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "contractVersion": {
+          "$ref": "#/definitions/ContractVersion"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "clientRevision",
+        "source"
+      ],
+      "type": "object"
+    },
+    "AnalyzeResponse": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clientRevision": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "contractVersion": {
+              "$ref": "#/definitions/ContractVersion"
+            },
+            "outcome": {
+              "const": "trace",
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "sourceSha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "trace": {
+              "$ref": "#/definitions/Trace"
+            }
+          },
+          "required": [
+            "outcome",
+            "contractVersion",
+            "requestId",
+            "clientRevision",
+            "sourceSha256",
+            "trace"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clientRevision": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "contractVersion": {
+              "$ref": "#/definitions/ContractVersion"
+            },
+            "diagnostics": {
+              "items": {
+                "$ref": "#/definitions/Diagnostic"
+              },
+              "type": "array"
+            },
+            "outcome": {
+              "const": "diagnostics",
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "sourceSha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "stage": {
+              "$ref": "#/definitions/AnalysisStage"
+            }
+          },
+          "required": [
+            "outcome",
+            "contractVersion",
+            "requestId",
+            "clientRevision",
+            "sourceSha256",
+            "stage",
+            "diagnostics"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ApiError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "requestId"
+      ],
+      "type": "object"
+    },
+    "Binding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mutable": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scopeId": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/definitions/BindingState"
+        },
+        "type": {
+          "$ref": "#/definitions/TypeName"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "mutable",
+        "scopeId",
+        "state",
+        "value"
+      ],
+      "type": "object"
+    },
+    "BindingState": {
+      "enum": [
+        "live",
+        "moved",
+        "dropped"
+      ],
+      "type": "string"
+    },
+    "Compiler": {
+      "additionalProperties": false,
+      "properties": {
+        "edition": {
+          "$ref": "#/definitions/Edition"
+        },
+        "status": {
+          "$ref": "#/definitions/CompilerStatus"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "edition",
+        "status"
+      ],
+      "type": "object"
+    },
+    "CompilerStatus": {
+      "enum": [
+        "accepted"
+      ],
+      "type": "string"
+    },
+    "ContractVersion": {
+      "enum": [
+        "0.1"
+      ],
+      "type": "string"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "explanation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/definitions/DiagnosticOrigin"
+        },
+        "related": {
+          "items": {
+            "$ref": "#/definitions/RelatedInformation"
+          },
+          "type": "array"
+        },
+        "severity": {
+          "$ref": "#/definitions/Severity"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "origin",
+        "severity",
+        "code",
+        "message",
+        "explanation",
+        "span",
+        "related"
+      ],
+      "type": "object"
+    },
+    "DiagnosticOrigin": {
+      "enum": [
+        "antlr",
+        "syn",
+        "subset",
+        "rustc",
+        "model"
+      ],
+      "type": "string"
+    },
+    "Edition": {
+      "enum": [
+        "2021"
+      ],
+      "type": "string"
+    },
+    "ErrorCode": {
+      "enum": [
+        "invalid_request",
+        "input_too_large",
+        "analysis_limit_exceeded",
+        "busy",
+        "runner_unavailable",
+        "analysis_timeout",
+        "internal_error"
+      ],
+      "type": "string"
+    },
+    "ErrorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/definitions/ApiError"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "ExecutionKind": {
+      "enum": [
+        "didactic"
+      ],
+      "type": "string"
+    },
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "HealthResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "backendParserRevision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compilerVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contractVersion": {
+          "$ref": "#/definitions/ContractVersion"
+        },
+        "grammarRevision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "modelVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "podmanProfileVerified": {
+          "type": "boolean"
+        },
+        "runnerAvailable": {
+          "type": "boolean"
+        },
+        "serviceVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceVersion",
+        "contractVersion",
+        "grammarRevision",
+        "backendParserRevision",
+        "modelVersion",
+        "compilerVersion",
+        "runnerAvailable",
+        "podmanProfileVerified"
+      ],
+      "type": "object"
+    },
+    "Loan": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mutable": {
+          "type": "boolean"
+        },
+        "referenceBindingId": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/definitions/LoanState"
+        },
+        "targetBindingId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "referenceBindingId",
+        "targetBindingId",
+        "mutable",
+        "state"
+      ],
+      "type": "object"
+    },
+    "LoanState": {
+      "enum": [
+        "active",
+        "ended"
+      ],
+      "type": "string"
+    },
+    "RelatedInformation": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "span"
+      ],
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "frameId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "parentId",
+        "frameId",
+        "active"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "error",
+        "warning",
+        "note"
+      ],
+      "type": "string"
+    },
+    "Snapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/definitions/Binding"
+          },
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/definitions/TraceEvent"
+          },
+          "type": "array"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/definitions/Frame"
+          },
+          "type": "array"
+        },
+        "heap": {
+          "items": {
+            "$ref": "#/definitions/Allocation"
+          },
+          "type": "array"
+        },
+        "index": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loans": {
+          "items": {
+            "$ref": "#/definitions/Loan"
+          },
+          "type": "array"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/definitions/Scope"
+          },
+          "type": "array"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stdout": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "span",
+        "events",
+        "frames",
+        "scopes",
+        "bindings",
+        "heap",
+        "loans",
+        "stdout"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "description": "Intervalo semiabierto `[start, end)` en unidades de código UTF-16 sobre la fuente original.",
+      "properties": {
+        "end": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Trace": {
+      "additionalProperties": false,
+      "properties": {
+        "backendParserRevision": {
+          "type": "string"
+        },
+        "clientRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "compiler": {
+          "$ref": "#/definitions/Compiler"
+        },
+        "contractVersion": {
+          "$ref": "#/definitions/ContractVersion"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/definitions/Diagnostic"
+          },
+          "type": "array"
+        },
+        "executionKind": {
+          "$ref": "#/definitions/ExecutionKind"
+        },
+        "grammarRevision": {
+          "type": "string"
+        },
+        "modelVersion": {
+          "type": "string"
+        },
+        "snapshots": {
+          "items": {
+            "$ref": "#/definitions/Snapshot"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "sourceSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "traceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "traceId",
+        "clientRevision",
+        "source",
+        "sourceSha256",
+        "executionKind",
+        "grammarRevision",
+        "backendParserRevision",
+        "modelVersion",
+        "compiler",
+        "diagnostics",
+        "snapshots"
+      ],
+      "type": "object"
+    },
+    "TraceEvent": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "start",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "end",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "scope_enter",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "scopeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "scopeId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "scope_exit",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "scopeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "scopeId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "declare",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "bindingId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "write",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "bindingId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "drop",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "bindingId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fromBindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "copy",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "toBindingId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "fromBindingId",
+            "toBindingId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fromBindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "move",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "toBindingId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "fromBindingId",
+            "toBindingId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allocationId": {
+              "type": "string"
+            },
+            "fromBindingId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "clone",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "toBindingId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "fromBindingId",
+            "toBindingId",
+            "allocationId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "borrow_start",
+              "type": "string"
+            },
+            "loanId": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "mutable": {
+              "type": "boolean"
+            },
+            "referenceBindingId": {
+              "type": "string"
+            },
+            "targetBindingId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "loanId",
+            "referenceBindingId",
+            "targetBindingId",
+            "mutable"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "borrow_end",
+              "type": "string"
+            },
+            "loanId": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "loanId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allocationId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "free",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "allocationId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "print",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TypeName": {
+      "enum": [
+        "i32",
+        "bool",
+        "String",
+        "&i32",
+        "&bool",
+        "&String",
+        "&mut i32",
+        "&mut bool",
+        "&mut String"
+      ],
+      "type": "string"
+    },
+    "Value": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "i32",
+              "type": "string"
+            },
+            "value": {
+              "maximum": 2147483647,
+              "minimum": -2147483648,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "bool",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "allocationId": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "string",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "allocationId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "reference",
+              "type": "string"
+            },
+            "loanId": {
+              "type": "string"
+            },
+            "mutable": {
+              "type": "boolean"
+            },
+            "targetBindingId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "targetBindingId",
+            "mutable",
+            "loanId"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "properties": {
+    "diagnostic": {
+      "$ref": "#/definitions/Diagnostic"
+    },
+    "error": {
+      "$ref": "#/definitions/ErrorResponse"
+    },
+    "health": {
+      "$ref": "#/definitions/HealthResponse"
+    },
+    "request": {
+      "$ref": "#/definitions/AnalyzeRequest"
+    },
+    "response": {
+      "$ref": "#/definitions/AnalyzeResponse"
+    },
+    "trace": {
+      "$ref": "#/definitions/Trace"
+    }
+  },
+  "required": [
+    "request",
+    "response",
+    "health",
+    "error",
+    "diagnostic",
+    "trace"
+  ],
+  "title": "ContractTypes",
+  "type": "object"
+}

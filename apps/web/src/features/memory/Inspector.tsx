@@ -1,9 +1,9 @@
+import type { Snapshot, Trace } from '@rustor/contracts-web';
 import { ArrowLeft, ArrowRight, ArrowUpRight, MousePointer2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { TabList } from '@/components/ui/TabList';
-import type { Snapshot, Trace } from '@/integrations/contracts/trace.generated';
 
 import {
   allocationExplanation,

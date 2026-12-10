@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import { createScene } from '@/features/memory/scene';
@@ -5,7 +7,9 @@ import borrow from '@/fixtures/borrow.json';
 import move from '@/fixtures/move.json';
 
 import { initialSession, sessionReducer } from './reducer';
-import { parseTrace, sourceHash } from './validation';
+import { parseTrace } from './validation';
+
+const sourceHash = (source: string) => createHash('sha256').update(source, 'utf8').digest('hex');
 
 describe('trace boundary and immutable playback', () => {
   it('validates the documented fixture without mutation and rejects a tampered hash', async () => {
@@ -23,22 +27,25 @@ describe('trace boundary and immutable playback', () => {
     for (const input of invalid) await expect(parseTrace(input)).rejects.toThrow();
     const badSpan = structuredClone(move);
     badSpan.snapshots[1]!.span = { start: 0, end: 999 };
-    await expect(parseTrace(badSpan)).rejects.toThrow('rangos');
+    await expect(parseTrace(badSpan)).rejects.toThrow('contrato');
     const badFree = structuredClone(move);
     badFree.snapshots[3]!.heap[0]!.content = 'still live';
-    await expect(parseTrace(badFree)).rejects.toThrow('liberado');
+    await expect(parseTrace(badFree)).rejects.toThrow('contrato');
+    const changedIdentity = structuredClone(move);
+    changedIdentity.snapshots[2]!.bindings[0]!.name = 'reutilizado';
+    await expect(parseTrace(changedIdentity)).rejects.toThrow('contrato');
   });
   it('preserves original UTF-8 source, CRLF, astral characters and UTF-16 ranges', async () => {
     const source = 'fn main() {\r\n// á 😀\r\n}\r\n';
     const trace = structuredClone(move);
     trace.source = source;
-    trace.sourceSha256 = await sourceHash(source);
+    trace.sourceSha256 = sourceHash(source);
     trace.diagnostics = [];
     trace.snapshots.forEach((s) => {
       s.span = { start: source.indexOf('😀'), end: source.indexOf('😀') + 2 };
     });
     expect((await parseTrace(trace)).source).toBe(source);
-    expect(await sourceHash(source)).not.toBe(await sourceHash(source.replaceAll('\r\n', '\n')));
+    expect(sourceHash(source)).not.toBe(sourceHash(source.replaceAll('\r\n', '\n')));
   });
   it('clamps direct seeks, replays 0 → final → 0 and keeps selection outside trace', async () => {
     const trace = await parseTrace(move);

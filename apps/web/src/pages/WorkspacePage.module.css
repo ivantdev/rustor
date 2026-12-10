@@ -173,6 +173,10 @@
   min-height: 24px;
   align-content: center;
 }
+.localAnalysis pre {
+  max-block-size: 12rem;
+  overflow: auto;
+}
 .center {
   display: flex;
   flex-direction: column;

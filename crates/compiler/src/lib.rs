@@ -14,9 +14,9 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use rustor_contracts::diagnostic::sort_diagnostics;
-use rustor_contracts::limits::MAX_SOURCE_BYTES;
+use rustor_contracts::limits::{COMPILER_OUTPUT_BYTES, COMPILE_TIME, MAX_SOURCE_BYTES};
+pub use rustor_contracts::source::source_sha256 as sha256_hex;
 use rustor_contracts::{Diagnostic, SourceIndex};
-use sha2::{Digest, Sha256};
 
 use crate::diagnostics::Normalizer;
 use crate::process::{run_bounded, ProcessError, ProcessLimits};
@@ -24,8 +24,8 @@ use crate::process::{run_bounded, ProcessError, ProcessLimits};
 pub const EDITION: &str = "2021";
 pub const SOURCE_FILE_NAME: &str = "main.rs";
 pub const METADATA_FILE_NAME: &str = "libmain.rmeta";
-pub const DEFAULT_COMPILE_TIMEOUT: Duration = Duration::from_secs(10);
-pub const DEFAULT_OUTPUT_LIMIT: usize = 256 * 1024;
+pub const DEFAULT_COMPILE_TIMEOUT: Duration = COMPILE_TIME;
+pub const DEFAULT_OUTPUT_LIMIT: usize = COMPILER_OUTPUT_BYTES;
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const VERSION_OUTPUT_LIMIT: usize = 4 * 1024;
 
@@ -210,16 +210,4 @@ fn remove_artifacts(work_dir: &Path) {
     for name in [SOURCE_FILE_NAME, METADATA_FILE_NAME] {
         let _best_effort = std::fs::remove_file(work_dir.join(name));
     }
-}
-
-/// SHA-256 en hexadecimal de los bytes UTF-8 exactos de la fuente.
-pub fn sha256_hex(source: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let digest = Sha256::digest(source.as_bytes());
-    let mut text = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        text.push(char::from(HEX[usize::from(byte >> 4)]));
-        text.push(char::from(HEX[usize::from(byte & 0x0f)]));
-    }
-    text
 }

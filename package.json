@@ -2,20 +2,24 @@
   "name": "rustor",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.24.0",
+  "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "pnpm --filter @rustor/web dev",
     "build": "pnpm --filter @rustor/web build",
-    "check": "pnpm -r --if-present run typecheck && pnpm --filter @rustor/web check && pnpm -r run test",
-    "test": "pnpm -r run test",
+    "check": "pnpm check:web && pnpm test:web",
+    "test": "pnpm test:web",
     "lint": "pnpm --filter @rustor/web lint",
     "format": "pnpm --filter @rustor/web format",
     "format:check": "pnpm --filter @rustor/web format:check",
     "preview": "pnpm --filter @rustor/web preview",
-    "contracts:export": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated",
-    "contracts:check": "cargo run -q -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated --check && pnpm --filter @rustor/contracts-web run check:generated"
+    "contracts:export": "cargo run --locked --quiet -p rustor-contracts --bin export-contracts -- packages/contracts-web/generated",
+    "contracts:check": "pnpm --filter @rustor/contracts-web run check:generated",
+    "contracts:generate": "pnpm --filter @rustor/contracts-web generate",
+    "build:web": "pnpm --filter @rustor/contracts-web build",
+    "test:web": "pnpm -r run test",
+    "check:web": "pnpm -r --if-present run typecheck && pnpm --filter @rustor/web check"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.0"
   }
 }

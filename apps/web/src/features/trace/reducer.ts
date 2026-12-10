@@ -1,4 +1,4 @@
-import type { Trace } from '@/integrations/contracts/trace.generated';
+import type { Trace } from '@rustor/contracts-web';
 
 export type Session = {
   trace: Trace | null;

@@ -18,6 +18,7 @@ export interface LanguageLimits {
 }
 
 export const CONTRACT_VERSION = "0.1";
+export const GRAMMAR_REVISION = catalogJson.grammarRevision;
 export const MAX_QUOTED_CHARS = 40;
 
 if (catalogJson.contractVersion !== CONTRACT_VERSION) {

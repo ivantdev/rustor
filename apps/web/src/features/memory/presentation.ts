@@ -1,9 +1,4 @@
-import type {
-  Allocation,
-  Binding,
-  Snapshot,
-  Trace,
-} from '@/integrations/contracts/trace.generated';
+import type { Allocation, Binding, Snapshot, Trace } from '@rustor/contracts-web';
 
 export type MemoryField = { name: string; value: string; description: string };
 export const utf8Bytes = (content: string) => Array.from(new TextEncoder().encode(content));

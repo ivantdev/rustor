@@ -4,7 +4,7 @@ Frontend de Iván (C), con Vite, React, SWC y TypeScript estricto. El diseño si
 
 ## Ejecutar
 
-Desde la raíz del repositorio, con Node >=22.12 y pnpm 10.24.0:
+Desde la raíz del repositorio, con Node.js 22.22.0 y pnpm 11.25.0.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,11 +13,11 @@ pnpm dev
 
 Abrir `http://127.0.0.1:5173`. `pnpm check`, `pnpm test` y `pnpm build` verifican tipos, reglas de navegación/contrato/HTTP y build. `pnpm preview` sirve el build en `http://127.0.0.1:4173`.
 
-`pnpm lint` ejecuta Oxlint 1.96.0 y `pnpm format` / `pnpm format:check` usan Oxfmt 0.81.0 (MIT). No se usa Prettier como herramienta de formato del frontend. `json-schema-to-typescript` conserva su dependencia transitiva de Prettier para el archivo generado; este queda fuera del formato normal, al igual que los fixtures.
+`pnpm lint` ejecuta Oxlint 1.96.0. `pnpm format` y `pnpm format:check` usan Oxfmt 0.81.0 (MIT). Los fixtures se excluyen del formato automático.
 
 Los imports de otras carpetas de `src/` usan `@/`; solo se permiten relativos de archivos hermanos (`./Archivo`). Oxlint rechaza también imports dinámicos y reexports que incumplan esa regla. Oxfmt agrupa built-ins, dependencias externas, módulos `@/`, hermanos y estilos; Oxlint ordena miembros. Los imports CSS con efectos secundarios mantienen su orden de cascada. Alias configurado en TypeScript, Vite y Vitest. Las reglas para agentes están en [AGENTS.md](AGENTS.md).
 
-La web arranca con una **demo manual**. Las demos no compilan ni ejecutan Rust. «Analizar» envía únicamente fuente, revisión y versión de contrato a `/api/v1/analyze`; el proxy de desarrollo apunta a `127.0.0.1:8080`. El servidor Rust todavía debe implementarse por B; no existe un servidor Node alternativo ni una respuesta falsa habilitada en producción. El lexer/parser ANTLR de A2 aún no está conectado; CodeMirror solo aporta edición y resaltado.
+La web arranca con una **demo manual**. ANTLR valida sintaxis y soporte del borrador en un Worker del navegador. «Analizar» envía fuente, revisión y versión del contrato a la API Rust en `/api/v1/analyze`. El proxy de Vite apunta a `127.0.0.1:8080`. Para usar el backend, iniciar el runner y la API con el mismo `RUSTOR_RUNNER_SOCKET` y configurar `RUSTOR_API_ADDR=127.0.0.1:8080`. [Ejecución del backend](../../docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
 
 ## Organización
 
@@ -30,11 +30,10 @@ src/
   features/trace/             Validación, reducer inmutable y reproducción
     hooks/useTraceSession.ts  Coordinación de solicitudes, revisiones y selección
   features/memory/            Proyección a React Flow, inspector y vista textual
-  features/analysis/          Cliente HTTP, diagnósticos y puerto Worker para A2
-  integrations/contracts/     Adaptador provisional de consumo hasta G1
+  features/analysis/         Cliente HTTP, diagnósticos y coordinación del Worker ANTLR
   fixtures/                   Trazas manuales, identificadas como demos
   styles/                     Variables de diseño y estilos globales
-scripts/                      Generación de tipos y recorridos Playwright CLI
+scripts/                      Recorridos Playwright CLI
 public/licenses/              Licencias OFL de las fuentes distribuidas
 ```
 
@@ -44,12 +43,11 @@ Los estilos de componentes usan CSS Modules. Las variables de diseño viven en `
 
 Stack y Heap son regiones separadas. Un `String` muestra su descriptor (`ptr`, `len`, `cap`) y sus bytes aparte; `len` cuenta UTF-8 y `cap` aparece como **no registrada**. Las ubicaciones son simbólicas, sin asumir ABI ni tamaño de puntero. Move invalida el nombre anterior, sin borrar el código ni copiar los bytes del heap. La escena muestra seis bytes iniciales por asignación y cuántos faltan; el contenido completo está en el inspector y la tabla. El inspector explica el estado y ofrece Propiedades, Relaciones e Historial navegable. Consola contiene solo stdout; Diagnósticos y Eventos tienen pestañas propias. La vista textual deriva del mismo snapshot.
 
-## Límites de integración y acuerdos para A/B
+## Contratos, análisis y reproducción
 
-- **G1 (B):** falta `packages/contracts-web` generado desde Rust. Para poder revisar C sin esperar, `integrations/contracts/trace.schema.json` adapta el contrato documental 0.1. `trace.generated.ts` se genera desde ese JSON, no se mantiene manualmente. `pnpm --filter @rustor/web contracts:generate` lo regenera. Esta copia es provisional: al llegar G1, sustituir esos imports/esquema por el paquete generado, comparar fixtures y retirar el adaptador local. No editar las dos fuentes en paralelo.
-- **A2 (A):** `features/analysis/language-port.ts` define el puerto para el Worker real. Acordar el framing `{source, clientRevision}` y el resultado normalizado/diagnósticos, integrar el paquete de A, validar respuestas y filtrar revisiones antes de publicar resultados. No se ha generado ni simulado ANTLR en esta tarea. S06-AC05 permanece pendiente.
-- **B1/B2/B3 (B):** el cliente usa `/api/v1/analyze`, valida envelope, revisión, hash UTF-8, schema e invariantes. Acepta únicamente trazas completas; no interpreta Rust ni inventa estados. Las pruebas HTTP usan dobles de test explícitos. Falta verificar el recorrido con el servicio real y cancelación hasta el contenedor.
-- **C4:** ver [preparación de contenedores](../../infra/containers/README.md). El frontend está preparado para servir estático y usar API bajo el mismo origen. Faltan imágenes/digests reales y binarios de A/B para cerrar aislamiento.
+- `@rustor/contracts-web` proporciona los tipos, límites y validadores compartidos. Importación y análisis HTTP comprueban fuente, revisión, hash e invariantes antes de publicar la traza 0.1.
+- `@rustor/language-web` analiza las revisiones del borrador. El editor muestra diagnósticos y rangos UTF-16 de la revisión vigente. «Validación local (ANTLR)» permite consultar el AST normalizado cuando el análisis es válido.
+- La API comprueba compilación con `rustc` y el motor didáctico produce la traza. La verificación del ciclo de vida del contenedor y el aislamiento quedan pendientes en C4. [Preparación de contenedores](../../infra/containers/README.md).
 
 Editar mantiene una copia de fuente asociada a la traza anterior. Cada edición invalida solicitudes pendientes; un resultado superado no reemplaza la traza. Navegar solo cambia el cursor; selección y cámara no modifican snapshots congelados. La importación valida tamaño, schema, hash y coherencia antes de sustituir datos; importar no autentica el origen. La exportación conserva la fuente exacta y toda la traza. No hay persistencia automática ni envío al servidor durante replay.
 
@@ -59,7 +57,7 @@ Versiones exactas en `package.json` y `pnpm-lock.yaml`; se comprobaron licencia,
 
 React, Vite, SWC plugin, React Flow, CodeMirror y Ajv: MIT. Lucide: ISC. Fuentes: OFL-1.1, con licencias distribuidas en `public/licenses/`. No se añade una biblioteca de animación mientras las transiciones CSS resuelvan la presentación prevista. `pnpm audit --prod --audit-level high` y `pnpm audit --audit-level moderate` no reportaron vulnerabilidades conocidas el 6 de diciembre de 2026; no equivale a una auditoría manual de todo el código de terceros.
 
-Vite 8 recomienda su otro plugin de React; se conserva `@vitejs/plugin-react-swc` por la decisión explícita de usar SWC. El build informa una directiva `use no memo` de `react-compiler-runtime` (dependencia de React Flow); es una advertencia del bundler, con comportamiento del diagrama comprobado en Chromium. No se ocultan advertencias. El bloque del editor mide ~416 kB minificado/~138 kB gzip; el diagrama tiene un chunk aparte (~145/~51 kB) y comparte código con la entrada (~395/~127 kB). El polyfill condicional ocupa ~18/~6 kB. Son tamaños de build, no mediciones de Web Vitals.
+El build conserva `@vitejs/plugin-react-swc` y puede reportar la advertencia de la directiva `use no memo` de `react-compiler-runtime`, dependencia de React Flow. ANTLR se empaqueta en un Worker aparte y los validadores se generan durante el desarrollo para servir los artefactos con la política CSP de Caddy.
 
 ## Verificación en navegador
 

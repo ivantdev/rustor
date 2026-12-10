@@ -1,10 +1,10 @@
 # Preparación de infraestructura C4
 
-Estos archivos preparan el empaquetado. No se han construido ni ejecutado contenedores y no demuestran S04-AC04–AC08. Faltan los binarios Linux y su protocolo/configuración de B, la toolchain fijada con A y pruebas en Linux rootless con cgroups v2. La VM local de Podman estaba apagada al consultar; no se inicia automáticamente.
+Estos archivos preparan el empaquetado. El cierre de S04-AC04–AC08 requiere imágenes base revisadas por digest y pruebas de contenedores en Linux rootless con cgroups v2. La configuración de los binarios y del runner está en [operación del backend](../../docs/arquitectura/operacion-backend.md).
 
 ## Web estática
 
-`web.Containerfile` construye Vite con pnpm/lockfile y sirve los artefactos con Caddy, bajo UID 10001. Node solo existe en el build. Requiere argumentos `NODE_IMAGE` y `CADDY_IMAGE` con imágenes revisadas por digest que incluyan Node 26/npm y Caddy respectivamente. Verificar sus versiones y licencias antes de fijar los digests del despliegue. No hay tags ni digests inventados.
+`web.Containerfile` construye Vite con pnpm/lockfile y los paquetes compartidos. Caddy sirve los artefactos bajo UID 10001. Los argumentos `NODE_IMAGE` y `CADDY_IMAGE` requieren imágenes revisadas por digest con Node.js >=22.22.0 y npm para el build, y Caddy para servir los archivos.
 
 ```sh
 podman build -f infra/containers/web.Containerfile \
@@ -19,7 +19,7 @@ El contenedor web debe correr readonly, sin capacidades, sin socket Podman, con 
 
 ## API y trabajo de análisis
 
-`api.Containerfile` consume `infra/artifacts/rustor-api`; `job.Containerfile` consume `infra/artifacts/rustor-job`. Esas rutas son entradas de empaquetado propuestas, no binarios existentes. A/B deben entregar binarios Linux reproducibles con `Cargo.lock` y confirmar arquitectura/libc, puerto API 8080, configuración del socket y stdin del job. El runner permanece en el host. No se define una unidad del runner con variables o flags ficticios antes de que B concrete su interfaz.
+`api.Containerfile` consume `infra/artifacts/rustor-api` y `job.Containerfile` consume `infra/artifacts/rustor-job`, construidos para la arquitectura y libc de las imágenes base con `Cargo.lock`. La API escucha en el puerto 8080 de la red privada y recibe `RUSTOR_RUNNER_SOCKET` con la ruta al socket montado del runner del host. El runner usa la entrada y salida estándar del job para enviar solicitudes y recibir el resultado.
 
 Las imágenes base `API_RUNTIME_IMAGE` y `RUST_TOOLCHAIN_IMAGE` se suministran por digest tras revisar dependencias y toolchain. La imagen job debe conservar rustc/sysroot legibles por UID 10001 y funcionar con `/work` noexec y readonly fuera de ese tmpfs. Un Containerfile no garantiza esos requisitos: es obligatorio el smoke real con parser, rustc y motor.
 
@@ -27,4 +27,4 @@ La receta fija y todos los presupuestos siguen en [operación](../../docs/arquit
 
 ## Unidades y límites de este avance
 
-`../systemd/*.example` son plantillas sin instalar. El ejemplo web solo publica loopback:8088, necesita una red rootless compartida con la API (sin jobs en ella) y un digest real. La API no monta el socket del motor; el montaje del socket privado del runner queda pendiente del protocolo, mapeos UID/GID y etiquetas SELinux que B concrete. Ningún ejemplo elimina controles para funcionar.
+`../systemd/*.example` son plantillas sin instalar. El ejemplo web publica loopback:8088 y necesita una red rootless con la API y un digest revisado. La instalación debe comprobar que el usuario de la API pueda acceder al socket privado del runner con los mapeos UID/GID y las etiquetas SELinux del host.

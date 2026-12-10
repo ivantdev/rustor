@@ -1,9 +1,9 @@
+import { type Diagnostic, type Trace, limits } from '@rustor/contracts-web';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 import { analyzeSource } from '@/features/analysis/client';
 import { sessionReducer } from '@/features/trace/reducer';
-import { TRACE_LIMIT, parseTrace } from '@/features/trace/validation';
-import type { Diagnostic, Trace } from '@/integrations/contracts/trace.generated';
+import { parseTrace } from '@/features/trace/validation';
 
 type Notice = { text: string; kind: 'info' | 'error' } | null;
 type Diagnostics = { items: Diagnostic[]; source: string; stage: string } | null;
@@ -63,6 +63,7 @@ export function useTraceSession(initialTrace: Trace) {
     if (request.current)
       setNotice({ text: 'El análisis anterior se canceló porque cambió el código.', kind: 'info' });
     invalidate();
+    setDiagnostics(null);
     dispatch({ type: 'edit', source });
   }
   function commitTrace(next: Trace, provenance: 'demo' | 'import' | 'backend', revision: number) {
@@ -157,7 +158,7 @@ export function useTraceSession(initialTrace: Trace) {
   }
   async function importFile(file: File | undefined) {
     if (!file) return;
-    if (file.size > TRACE_LIMIT) {
+    if (file.size > limits.traceBytes) {
       setNotice({ text: 'El archivo supera 8 MiB.', kind: 'error' });
       return;
     }

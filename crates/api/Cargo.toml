@@ -1,0 +1,21 @@
+[package]
+name = "rustor-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+rustor-contracts.workspace = true
+rustor-runner-protocol.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rustor-compiler.workspace = true
+rustor-job.workspace = true
+rustor-runner.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true
