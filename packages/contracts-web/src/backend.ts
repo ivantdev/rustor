@@ -1,6 +1,6 @@
 import { limits } from '../generated/limits.js';
 import type {
-  AnalyzeRequest, AnalyzeResponse, Diagnostic, Snapshot, Span, Trace,
+  AnalyzeRequest, AnalyzeResponse, Binding, Diagnostic, Snapshot, Span, Trace,
 } from '../generated/types.js';
 import {
   validateDiagnosticShape, validateRequestShape, validateResponseShape, validateTraceShape,
@@ -66,7 +66,7 @@ function indexById<T extends { id: string }>(entries: T[]): Map<string, T> | nul
 
 class TraceHistory {
   readonly scopes = new Set<string>();
-  readonly bindings = new Set<string>();
+  readonly bindings = new Map<string, Binding>();
   readonly heap = new Set<string>();
   readonly loans = new Set<string>();
 
@@ -84,6 +84,9 @@ class TraceHistory {
         && (!parent?.active || parent.id === scope.id || parent.frameId !== scope.frameId))) return false;
     }
     for (const binding of bindings.values()) {
+      const previous = this.bindings.get(binding.id);
+      if (previous && (binding.name !== previous.name || binding.type !== previous.type
+        || binding.scopeId !== previous.scopeId || binding.mutable !== previous.mutable)) return false;
       const value = binding.value;
       if (binding.state !== 'live') {
         if (value !== null) return false;
@@ -120,7 +123,7 @@ class TraceHistory {
       activeTargets.set(target.id, loan.mutable);
     }
     scopes.forEach(({ id }) => this.scopes.add(id));
-    bindings.forEach(({ id }) => this.bindings.add(id));
+    bindings.forEach((binding, id) => this.bindings.set(id, binding));
     heap.forEach(({ id }) => this.heap.add(id));
     loans.forEach(({ id }) => this.loans.add(id));
     return step.events.every((event) => {

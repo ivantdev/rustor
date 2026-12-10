@@ -20,13 +20,13 @@ En `Agente y evidencia`, registrar nombre del editor, revisión/commit probado, 
 | B2-MOVE | B | [S05: Motor](005-motor-didactico/spec.md) | G1 | S05-AC01, S05-AC02 | en_revision | Codex. [Evidencia B2-MOVE](#b2-move). Revisión semántica de A. |
 | B2-CORE | B | [S05: Motor](005-motor-didactico/spec.md) | B2-MOVE, A2-CORE | S05-AC03, S05-AC04, S05-AC07 | en_curso | Codex. [Evidencia B2-CORE](#b2-core). Pendiente contraste con A2-CORE y supervisor real. |
 | B3 | B | [S05: Motor](005-motor-didactico/spec.md) | B2-CORE, A2-CORE, A3-CORE | S05-AC05, S05-AC06 | en_curso | Codex. [Evidencia B3](#b3). Pendiente integrar y revisar con A2-CORE y A3-CORE. |
-| C1 | C | [S06: Web](006-web-y-reproduccion/spec.md) | G1 | S06-AC01, S06-AC02, S06-AC03 | pendiente | — |
-| C2 | C | [S06: Web](006-web-y-reproduccion/spec.md) | C1 | S06-AC04, S06-AC08, S06-AC09 | pendiente | — |
-| C3 | C | [S06: Web](006-web-y-reproduccion/spec.md) | C1, A2-CORE, B1-CORE | S06-AC05, S06-AC06, S06-AC07 | pendiente | — |
-| C4-MOVE | C; revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE | S04-AC04 | pendiente | — |
-| C4-CORE | C; revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | C4-MOVE | S04-AC05, S04-AC06, S04-AC08 | pendiente | — |
-| I1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | G1, A1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE, C1, C4-MOVE | S07-AC01, S07-AC02 | en_curso | Codex. [Integración local de A y B](#integración-local-de-a-y-b). Pendientes C1 y C4-MOVE. |
-| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | en_curso | Codex. Corpus A+B verificado. Quedan las comprobaciones de replay, aislamiento y ciclo de vida reales. |
+| C1 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | G1 | S06-AC01, S06-AC02, S06-AC03, S06-AC10 | en_curso | Codex; web con fixtures implementada y probada. [Evidencia](../calidad/avance-c.md). Falta G1 y revisión B/A. |
+| C2 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | C1 | S06-AC04, S06-AC08, S06-AC09 | en_curso | Codex; escena, inspector, tabla y diseño Stitch implementados. [Evidencia](../calidad/avance-c.md). Falta cierre C1/revisión humana. |
+| C3 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | C1, A2-CORE, B1-CORE | S06-AC05, S06-AC06, S06-AC07 | en_curso | Codex para B. Worker ANTLR, revisión, rangos y API validados con la web. [Integración local](#integración-local-de-a-b-y-c). Pendientes ciclo de vida Podman y revisión cruzada. |
+| C4-MOVE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE | S04-AC04 | en_curso | Codex. Recetas de empaquetado ajustadas para los paquetes compartidos y el puerto de la API. Pendientes imágenes por digest y prueba en Podman. [Preparación](../../infra/containers/README.md). |
+| C4-CORE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | C4-MOVE | S04-AC05, S04-AC06, S04-AC08 | en_curso | Codex; ejemplos de infraestructura, aislamiento todavía sin verificar. [Evidencia y límites](../calidad/avance-c.md). |
+| I1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | G1, A1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE, C1, C4-MOVE | S07-AC01, S07-AC02 | en_curso | Codex para B. Contratos y build de los tres roles verificados. [Integración local](#integración-local-de-a-b-y-c). Pendientes cierre de C1 y C4-MOVE. |
+| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | en_curso | Codex para B. Chrome reprodujo una traza real y mostró un diagnóstico de rustc. [Integración local](#integración-local-de-a-b-y-c). Quedan aislamiento Podman y revisión cruzada. |
 | E1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I2 | S07-AC05, S07-AC06 | pendiente | — |
 
 ## Fronteras de integración
@@ -100,6 +100,33 @@ Revisión cruzada: <persona/rol, resultado y observaciones resueltas>
 Bloqueo o cambio de alcance: <causa y referencia, si existe>
 ```
 
+## Reserva de trabajo C — 6 de diciembre de 2026
+
+Iván asume el rol C y autoriza avanzar la implementación. Codex edita `apps/web/`, `infra/containers/`, `infra/systemd/`, configuración mínima pnpm/Vite y documentación/evidencia de C. No se presupone aprobación académica G0 ni se cierran G0/G1: faltan los paquetes generados de B, el parser de A y la API/job reales. C1/C2 avanzan con fixtures declarados; el adaptador de contrato de consumo será provisional hasta G1. C3 prepara HTTP y el puerto de integración de lenguaje sin simular ANTLR. C4 prepara solo artefactos independientes; las pruebas reales necesitan los binarios de A/B y un host Linux con cgroups.
+
+## Evidencia de la primera implementación C — 6 de diciembre de 2026
+
+Tareas: C1/C2/C3/C4-MOVE/C4-CORE. Agente/editor: Codex para Iván. Estado probado: working tree de esta implementación, sin commit. [Informe por criterio, comandos, resultados y comparación de diseño](../calidad/avance-c.md).
+
+- C1, S06-AC01–03: 18 pruebas de lógica/HTTP y recorrido Playwright; replay sin HTTP, índices, inmutabilidad, carga/exportación y Unicode/CRLF comprobados con fixtures. Contrato de consumo provisional, pendiente G1.
+- C2, S06-AC04/08/09: move/borrow/free, inspector/tabla, teclado y escena móvil comprobados. axe-core sin infracciones detectadas en cuatro vistas; tokens/composición comparados con Stitch y adaptaciones documentadas. Pendiente revisión humana.
+- C3, S06-AC06/07: respuestas HTTP controladas verifican estado previo, revisión, cambio atómico, errores y cancelación. No ejecutado S06-AC05: falta Worker ANTLR de A. Falta integración Rust real y limpieza del trabajo en backend.
+- C4, S04-AC04/05/06/08: archivos de preparación solamente. No se construyeron/ejecutaron imágenes ni se midieron límites, aislamiento o logs del runtime. Faltan binarios A/B, acuerdo de protocolo, digests y Linux/cgroups.
+
+Revisión cruzada: pendiente B para contrato/replay, A para rangos y A+B para C4. Las tareas permanecen `en_curso`; ninguna evidencia con fixtures sustituye esas revisiones ni la integración.
+
+## Revisión de C solicitada por Iván — 6 de diciembre de 2026
+
+Codex reserva `apps/web/`, configuración pnpm y documentación de diseño/calidad para corregir C1/C2/C3: alias `@/`, imports ordenados y Oxc, extracción de hooks, fidelidad al nuevo proyecto Stitch `7711864154880023892` y claridad educativa. Se preservan los contratos y los límites de A/B. No se cierran tareas pendientes de integración ni revisión humana.
+
+
+Evidencia actual de esta revisión: [informe de UI/UX](../calidad/revision-ui-ux.md). Estado probado: working tree revisado de `apps/web/`, sin commit.
+
+- C1, S06-AC01–03/10: tipos, build, Oxlint y Oxfmt correctos; imports prohibidos rechazados también en dinámicos/reexports. 23 pruebas de lógica/HTTP/presentación correctas. `useTraceSession` concentra la coordinación sin mezclarla con la página.
+- C2, S06-AC04/08/09: comparación con render del nuevo Stitch, Stack/Heap y descriptor/bytes diferenciados, flechas dirigidas, código/invalidación, inspector por pestañas y salidas separadas. Recorrido general: 18 comprobaciones; UI/UX: 36; axe: cero infracciones detectadas en diez estados. Capturas actualizadas en el informe.
+- C3, S06-AC06/07: seis comprobaciones de análisis HTTP controlado conservan revisiones, cancelación, fuente anterior y rangos UTF-16/CRLF tras extraer el hook. AC05 e integración Rust siguen pendientes.
+- Revisión cruzada: A/B todavía pendiente. C4 no cambia en esta revisión. No se amplía el contrato para inventar capacidad/ABI ni se cierran tareas con fixtures.
+
 ## Corrección del review de A — 10 de diciembre de 2026
 
 Codex reserva `packages/language-web/grammar/`, sus salidas generadas, pruebas y fixtures de `examples/language/` para corregir los dos hallazgos del PR #1 sobre `9820d71`: delimitación de escapes en strings/byte strings y comentarios de línea vacíos. Tareas afectadas: A1 y A2-MOVE/CORE; S02-AC01/03/04/06. Se comprobará la generación reproducible y la paridad con el adaptador Rust, sin cambiar contratos ni ampliar el subconjunto. La corrección no cierra por sí sola las tareas A ni sus revisiones cruzadas.
@@ -119,3 +146,20 @@ Codex integró `main` (`45fee2b`) en `codex/integracion-a-b` sobre `651e2b1`. La
 - **S02-AC01/03/06.** `pnpm --filter @rustor/language-web check:generated` confirmó las salidas de ANTLR 4.13.2. `pnpm test:web` pasó 228 pruebas, incluidas las de escapes y comentarios de línea vacíos. El corpus tiene 188 entradas y conserva la omisión documentada de U+00A0. [Pruebas del lexer](../../packages/language-web/test/lexer.test.ts).
 - **S07-AC01/03, tramo A+B.** `cargo test --workspace --locked --offline` pasó 78 pruebas, incluido el recorrido HTTP/Unix a `syn`, `rustc` y el motor. Pasaron el build Rust, Clippy con `-D warnings`, `pnpm contracts:check`, `pnpm check:web` y `pnpm build:web`. [Prueba HTTP](../../crates/api/tests/transport.rs).
 - **Pendiente.** La interfaz y la imagen Podman del rol C siguen siendo necesarias para las comprobaciones integradas de I1/I2.
+
+## Compatibilidad de la web con main — 10 de diciembre de 2026
+
+Codex, por encargo de Iván, integra `origin/main` (`45fee2b`, merge de A) en `feature/c-web` (`3ece7cd`). Reserva `.gitignore`, `package.json`, los archivos de pnpm y este tablero para resolver los cinco conflictos. Se conservan los registros de A/C y los paquetes de contratos/lenguaje; no se declara integración de estos paquetes con la interfaz. Se unifican los comandos de validación de los tres paquetes y la versión de pnpm en 10.24.0; no cambia el alcance de S06 ni se cierran tareas pendientes.
+
+Prioridad de resolución indicada por Iván: conservar la implementación web de C y limitar los ajustes a integración. `git diff --exit-code 3ece7cd -- apps/web` no encuentra diferencias; se mantienen componentes, estilos, hooks, pruebas y configuración de calidad. Los cambios de `.gitignore` son la unión de reglas y el lockfile conserva las resoluciones previas de la web, añadiendo los importers/dependencias de A.
+
+Evidencia: `pnpm install --frozen-lockfile` pasa con pnpm 10.24.0; `pnpm check` valida los tipos de los tres paquetes y ejecuta 248 pruebas TypeScript, con la omisión preexistente de U+00A0. Pasan `pnpm lint`, `pnpm format:check`, `pnpm build`, `cargo test --workspace --locked` (53 pruebas y un auxiliar ignorado), `pnpm contracts:check` y `pnpm --filter @rustor/language-web check:generated`. El build conserva la advertencia conocida de `use no memo` en una dependencia. No se repitieron los recorridos de navegador ni se conecta el Worker/API con la UI en este merge; S06-AC05/06/07 y las revisiones cruzadas siguen pendientes.
+
+## Integración local de A, B y C
+
+Codex para el rol B. Tareas C3, I1 e I2 en la rama local `codex/integracion-a-b-c`, con `646198e` y `02fa955` como bases. Se conservan la interfaz y sus pruebas y se conectan los contratos, el Worker y el cliente de análisis.
+
+- **S07-AC01/AC02, contratos y build.** Con Node 22.22.0 y pnpm 11.25.0, pasaron `pnpm install --frozen-lockfile --offline`, `pnpm contracts:check`, `pnpm --filter @rustor/language-web check:generated`, `pnpm check` (251 pruebas, una omisión preexistente de U+00A0), `pnpm lint`, `pnpm format:check` y `pnpm build`. Los validadores de TypeScript se generan sin compilación dinámica en el navegador. Vite reportó la advertencia `use no memo` de una dependencia de React Flow.
+- **S06-AC05/AC06/AC07 y S07-AC03, navegador y análisis.** Chrome con la política CSP de Caddy ejecutó el Worker ANTLR. Verificó el AST, las revisiones y el rango UTF-16 de `@` tras un comentario con emoji y finales CRLF. Con Vite proxy y el `TestServer` de [transport.rs](../../crates/api/tests/transport.rs), T02 recorrió Axum y Unix hasta `syn`, `rustc` y el motor y se reprodujo en el diagrama. T03 devolvió `E0382` y conservó la traza anterior. El runtime de prueba se limita a T02/T03. Se ejecutó con Playwright y `cargo test --offline --manifest-path /tmp/rustor-integration-browser/Cargo.toml --test browser browser_with_fixed_fixture_api -- --nocapture`.
+- **S06-AC03/AC06/AC07/AC08, regresiones de interfaz.** Pasaron los cuatro [recorridos Playwright](../../apps/web/scripts), que cubren replay, importación, cancelación HTTP con respuestas controladas, teclado y vista móvil. Las diez vistas de Axe se verificaron habilitando la inyección local del script de auditoría. Pasaron también el build de Rust, Clippy con `-D warnings` y `cargo test --workspace --locked --offline` (78 pruebas y un auxiliar ignorado).
+- **S07-AC04 y C4.** Quedan la construcción de imágenes revisadas, la prueba de aislamiento y limpieza con Podman rootless, y la revisión cruzada. La prueba del runner con runtime limitado a los fixtures no verifica el aislamiento del contenedor.

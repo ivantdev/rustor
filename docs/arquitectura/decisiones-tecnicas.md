@@ -6,13 +6,13 @@ El proyecto usa Rust para el backend y Podman para el despliegue. Los lockfiles 
 
 | Capa | Elección | Motivo |
 | --- | --- | --- |
-| Frontend | TypeScript estricto, React + Vite | Editor y reproducción interactiva en navegador |
+| Frontend | TypeScript estricto, React + Vite + SWC | Editor y reproducción interactiva en navegador |
 | Backend | Rust + Axum + Tokio | API, admisión, cancelación y orquestación en Rust |
 | Serialización y contratos | Serde + Schemars | Tipos Rust como fuente de JSON Schema; generación de tipos TypeScript |
 | Validación web | Ajv sobre los esquemas generados | Comprobar respuestas sin mantener otro esquema manual |
 | Monorepo | Cargo workspace + pnpm workspace para la web | Dependencias separadas por ecosistema y contratos generados |
 | Estilos | CSS Modules + variables CSS | Estilos acotados sin otro sistema de componentes |
-| Referencia visual | [Proyecto de Stitch](https://stitch.google.com/projects/7415755141352635231) y [DESIGN.md](../../DESIGN.md) | Sistema oscuro de Material 3 Expressive; tokens trasladados a variables CSS, sin adoptar MUI ni Tailwind |
+| Referencia visual | [Proyecto de Stitch](https://stitch.google.com/projects/7711864154880023892) y [DESIGN.md](../../DESIGN.md) | Sistema oscuro de Material 3 Expressive; tokens trasladados a variables CSS, sin adoptar MUI ni Tailwind |
 | Editor | CodeMirror 6 + `@codemirror/lang-rust` | Edición, resaltado y decoraciones de posición |
 | Espacio visual | `@xyflow/react` (React Flow) | Nodos, jerarquía, conexiones y navegación espacial |
 | Estado del reproductor | Reducer de React y estructuras readonly | Presentación separada de snapshots semánticos |

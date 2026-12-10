@@ -1,0 +1,72 @@
+.tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tabs button {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 12px var(--font-body);
+  min-height: 36px;
+  padding: 8px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tabs button:hover {
+  color: var(--text);
+  background: var(--surface-high);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--primary);
+}
+.line {
+  border-bottom: 1px solid var(--border);
+}
+.line button {
+  flex: 1;
+}
+.line button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid var(--primary);
+}
+.segment {
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-lowest);
+}
+.segment button,
+.pill button {
+  border-radius: var(--radius-full);
+  min-height: 28px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+}
+.segment button[aria-selected='true'] {
+  background: var(--primary-container);
+  color: var(--primary-soft);
+  border-color: var(--primary);
+}
+.pill {
+  gap: 4px;
+}
+.pill button[aria-selected='true'] {
+  color: var(--text);
+  border-color: var(--outline);
+  background: var(--surface-high);
+}
+@media (pointer: coarse) {
+  .tabs button {
+    min-height: 44px;
+  }
+}

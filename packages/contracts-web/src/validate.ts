@@ -1,5 +1,5 @@
-import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
-import schema from "../generated/language.schema.json" with { type: "json" };
+import type { ErrorObject } from "ajv";
+import { validateLanguageShape } from "../generated/language-validator.js";
 import type {
   BindingDeclaration,
   Block,
@@ -25,17 +25,6 @@ export type ValidationResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly violations: readonly ContractViolation[] };
 
-const ajv = new Ajv2020({ allErrors: true, strict: true });
-ajv.addFormat("uint32", {
-  type: "number",
-  validate: (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff,
-});
-ajv.addFormat("int32", {
-  type: "number",
-  validate: (value: number) => Number.isInteger(value) && value >= -0x8000_0000 && value <= 0x7fff_ffff,
-});
-const schemaValidator: ValidateFunction<LanguageResult> = ajv.compile<LanguageResult>(schema);
-
 function schemaViolations(errors: readonly ErrorObject[] | null | undefined): ContractViolation[] {
   return (errors ?? []).map((error) => ({
     location: error.instancePath === "" ? "/" : error.instancePath,
@@ -44,10 +33,10 @@ function schemaViolations(errors: readonly ErrorObject[] | null | undefined): Co
 }
 
 export function validateSchema(value: unknown): ValidationResult<LanguageResult> {
-  if (schemaValidator(value)) {
+  if (validateLanguageShape(value)) {
     return { ok: true, value };
   }
-  return { ok: false, violations: schemaViolations(schemaValidator.errors) };
+  return { ok: false, violations: schemaViolations(validateLanguageShape.errors) };
 }
 
 export function validateLanguageResult(value: unknown, source: string): ValidationResult<LanguageResult> {

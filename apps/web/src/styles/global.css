@@ -1,0 +1,107 @@
+@import './tokens.css';
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 400 13px/1.5 var(--font-body);
+  color: var(--text);
+  background: var(--background);
+  overflow-wrap: break-word;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  accent-color: var(--primary);
+}
+button,
+select,
+input {
+  min-block-size: 24px;
+  min-inline-size: 24px;
+}
+code,
+pre {
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+:where(p, li) {
+  text-wrap: pretty;
+}
+:where(button, input, select, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+summary {
+  cursor: pointer;
+}
+::selection {
+  background: var(--primary-container);
+  color: var(--primary-soft);
+}
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -100px;
+  z-index: 100;
+  color: var(--on-primary);
+  background: var(--primary);
+  padding: 12px;
+  border-radius: 8px;
+}
+.skip-link:focus {
+  top: 12px;
+}
+@media (pointer: coarse) {
+  :where(button, select, summary, input:not([type='file']), label:has(input)) {
+    /* Keep the touch floor above compact component dimensions. */
+    min-block-size: 44px !important;
+    min-inline-size: 44px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  :root {
+    --primary: Highlight;
+    --primary-soft: CanvasText;
+    --on-primary: HighlightText;
+    --surface: Canvas;
+    --surface-low: Canvas;
+    --surface-high: Canvas;
+    --surface-lowest: Canvas;
+    --text: CanvasText;
+    --text-muted: CanvasText;
+    --border: CanvasText;
+    --outline: ButtonText;
+    --turquoise: LinkText;
+    --lavender: LinkText;
+    --primary-container: Canvas;
+    --turquoise-container: Canvas;
+    --lavender-container: Canvas;
+  }
+}

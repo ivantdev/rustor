@@ -8,6 +8,7 @@ import { ANTLR_JAR_PATH, ANTLR_JAR_SHA256, ANTLR_VERSION, PACKAGE_ROOT } from ".
 const GRAMMAR_DIR = join(PACKAGE_ROOT, "grammar");
 const TARGET_DIR = join(PACKAGE_ROOT, "src", "generated");
 const GRAMMARS = ["RustLexer.g4", "RustParser.g4"];
+const ANTLR_TYPE_IMPORTS = new Set(["DecisionState", "TokenStream"]);
 const check = process.argv.includes("--check");
 
 const jar = await readFile(ANTLR_JAR_PATH).catch(() => {
@@ -58,6 +59,14 @@ try {
     const raw = await readFile(join(scratch, name), "utf8");
     const body = raw
       .replace(/^\/\/ Generated from .*\r?\n/m, "")
+      .replace(/import \{([^}]+)\} from (["'])antlr4\2;/, (original, members) => {
+        // El runtime ESM para navegador no exporta las interfaces de sus declaraciones TS.
+        const names = members.split(",").map((member) => member.trim());
+        const types = names.filter((name) => ANTLR_TYPE_IMPORTS.has(name));
+        if (types.length === 0) return original;
+        const values = names.filter((name) => !ANTLR_TYPE_IMPORTS.has(name));
+        return `import { ${values.join(", ")} } from "antlr4";\nimport type { ${types.join(", ")} } from "antlr4";`;
+      })
       .replace(/from "\.\/(\w+)";/g, 'from "./$1.js";')
       .replace(/from '\.\/(\w+)';/g, "from './$1.js';")
       .replace(/from ["']\.\/(RustLexerBase|RustParserBase)\.js["'];/g, 'from "../antlr/$1.js";')

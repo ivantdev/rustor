@@ -2,9 +2,9 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado del desarrollo.** Los roles A y B comparten el AST para el parser Rust, el Visitor ANTLR y el motor didáctico. El binario `rustor-job` enlaza el parser, el adaptador de `rustc` y el motor. El [tablero](docs/specs/tareas.md) registra las pruebas locales y la integración con la web y la imagen Podman del rol C. El plan contempla siete días y ocho horas humanas por integrante.
+**Estado del desarrollo.** Rustor integra el parser ANTLR/syn de A, el backend y el motor didáctico de B y la interfaz web de C. El [tablero](docs/specs/tareas.md) registra el alcance probado y las comprobaciones pendientes del aislamiento en Podman. El plan contempla siete días y ocho horas humanas por integrante. Consultar el [manual de la web](apps/web/README.md) para arrancar el editor y conectarlo a la API.
 
-## Verificación local del backend
+## Verificación local
 
 Usar Linux para las pruebas de sockets, Rust **1.98.1** mediante `rustup`, Node.js **22.22.0** y pnpm **11.25.0**. Los archivos `rust-toolchain.toml`, `.node-version`, `Cargo.lock` y `pnpm-lock.yaml` documentan las versiones.
 
@@ -14,7 +14,7 @@ cargo build --workspace --locked
 cargo test --workspace --locked
 pnpm contracts:check
 pnpm check:web
-pnpm build:web
+pnpm build
 pnpm test:web
 ```
 
@@ -31,7 +31,7 @@ Los requisitos para arrancar la API y preparar la imagen con el worker están en
 
 - Aplicación web con backend. El código del usuario se analiza también en el navegador.
 - TypeScript en frontend; Rust en API, runner y motor didáctico.
-- React + Vite, CodeMirror y React Flow para la interfaz.
+- React + Vite + SWC, TypeScript estricto, CodeMirror y React Flow para la interfaz.
 - ANTLR 4.13.2, destino TypeScript, con lexer, parser y Visitor.
 - Axum + Tokio para API y orquestación; Serde + Schemars para contratos y tipos web generados.
 - Parser autoritativo Rust con `syn` y AST contrastado con el Visitor ANTLR mediante el corpus común.
@@ -44,7 +44,18 @@ Los requisitos para arrancar la API y preparar la imagen con el worker están en
 
 React Flow ofrece un espacio navegable de nodos y conexiones; internamente usa elementos DOM y SVG. No se requiere implementar dibujo, selección y navegación directamente sobre un elemento HTML Canvas.
 
-El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/7415755141352635231). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
+El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/7711864154880023892). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
+
+## Ejecutar la web
+
+Con Node >=22.12 y pnpm 10.24.0, ejecutar desde esta carpeta:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Abrir `http://127.0.0.1:5173`. Las demos están identificadas como trazas manuales. «Analizar» requiere el backend Rust; las pruebas HTTP usan dobles explícitos. Comprobaciones: `pnpm check`, `pnpm test`, `pnpm build`.
 
 ## Por dónde empezar
 

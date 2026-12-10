@@ -2,17 +2,8 @@
 // Generado por ANTLR 4.13.2 desde grammar/ (sha256 9a0d324c3b763626430c61c03596d6667275e675ebcb10164e7fb3f9c810cb39).
 // No editar a mano: ejecute pnpm --filter @rustor/language-web generate.
 // noinspection ES6UnusedImports,JSUnusedGlobalSymbols,JSUnusedLocalSymbols
-import {
-	ATN,
-	ATNDeserializer,
-	CharStream,
-	DecisionState, DFA,
-	Lexer,
-	LexerATNSimulator,
-	RuleContext,
-	PredictionContextCache,
-	Token
-} from "antlr4";
+import { ATN, ATNDeserializer, CharStream, DFA, Lexer, LexerATNSimulator, RuleContext, PredictionContextCache, Token } from "antlr4";
+import type { DecisionState } from "antlr4";
 import RustLexerBase from "../antlr/RustLexerBase.js";
 
 export default class RustLexer extends RustLexerBase {

@@ -80,7 +80,7 @@ Los nodos tienen identidades semánticas estables. Su posición inicial depende 
 
 Los nodos no son conectables ni borrables por el usuario. La selección inspecciona datos. El arrastre, si se habilita, cambia solo presentación. El foco y los detalles textuales permiten inspección sin depender exclusivamente del color.
 
-Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con un filtro para ocultar historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
+Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con invalidación visual y pestaña de eventos históricos en el inspector, sin checkbox de historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
 
 ## Estructura del monorepo
 
@@ -103,6 +103,6 @@ docs/                      Contexto, arquitectura, investigación y requisitos c
 docs/specs/                Entregas, AC, tareas, evidencias y plan de implementación
 ```
 
-Cargo agrupa los crates Rust y pnpm los paquetes web. El [tablero](../specs/tareas.md) distingue los componentes ya implementados de los pendientes. El motor consume el AST de contratos y el paquete web deriva sus tipos de la misma fuente Rust. El runner controla Podman y el job ejecuta el parser aislado.
+Cargo agrupa los crates Rust y pnpm los paquetes web. El motor consume el AST de contratos; el frontend usa los tipos y validadores generados desde Rust. La API habla con el runner, que controla Podman. El job ejecuta el parser, el compilador y el motor en el contenedor. El [tablero](../specs/tareas.md) registra la verificación de cada componente.
 
 El protocolo privado del runner admite fuente, revisión y deadline, y cancelación de IDs internos. No admite comandos, rutas o configuración del contenedor. El detalle de aislamiento y presupuestos está en [operación](operacion-backend.md).

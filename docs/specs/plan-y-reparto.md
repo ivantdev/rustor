@@ -2,7 +2,7 @@
 
 ## Capacidad y forma de trabajo
 
-Tres responsables A/B/C, por asignar a nombres reales. Cada uno dispone de ocho horas humanas semanales: aproximadamente seis de componente, una de revisión/integración y una de documentación/ensayo. Las reuniones y la revisión de agentes cuentan dentro de las 24 horas totales.
+Tres responsables A/B/C; C es Iván, A y B pendientes de asignar. Cada uno dispone de ocho horas humanas semanales: aproximadamente seis de componente, una de revisión/integración y una de documentación/ensayo. Las reuniones y la revisión de agentes cuentan dentro de las 24 horas totales.
 
 Los agentes producen propuestas, código y pruebas; el responsable humano revisa y puede explicar el resultado. El [tablero](tareas.md) es la única fuente de estados de trabajo. Cada fila remite a criterios de una [spec](README.md), no a un encargo abierto de construir todo un componente.
 

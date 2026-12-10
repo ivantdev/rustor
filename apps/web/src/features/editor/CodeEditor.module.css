@@ -1,0 +1,9 @@
+.editor {
+  flex: 1;
+  min-height: 200px;
+  min-width: 0;
+  overflow: auto;
+}
+.editor :global(.cm-editor) {
+  min-height: 100%;
+}
