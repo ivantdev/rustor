@@ -1,0 +1,120 @@
+{
+  "outcome": "analysis",
+  "ast": {
+    "id": "node:0",
+    "span": {
+      "start": 0,
+      "end": 61
+    },
+    "scopes": [
+      {
+        "id": "scope:0",
+        "parentId": null,
+        "blockId": "node:2",
+        "span": {
+          "start": 10,
+          "end": 60
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "id": "binding:0",
+        "name": "s",
+        "mutable": false,
+        "type": "String",
+        "scopeId": "scope:0",
+        "declarationId": "node:3",
+        "span": {
+          "start": 16,
+          "end": 17
+        }
+      }
+    ],
+    "main": {
+      "id": "node:1",
+      "span": {
+        "start": 0,
+        "end": 60
+      },
+      "nameSpan": {
+        "start": 3,
+        "end": 7
+      },
+      "body": {
+        "id": "node:2",
+        "span": {
+          "start": 10,
+          "end": 60
+        },
+        "scopeId": "scope:0",
+        "statements": [
+          {
+            "kind": "let",
+            "id": "node:3",
+            "span": {
+              "start": 12,
+              "end": 39
+            },
+            "bindingId": "binding:0",
+            "name": "s",
+            "nameSpan": {
+              "start": 16,
+              "end": 17
+            },
+            "mutable": false,
+            "typeAnnotation": null,
+            "initializer": {
+              "kind": "string_from",
+              "id": "node:4",
+              "span": {
+                "start": 20,
+                "end": 38
+              },
+              "argument": {
+                "id": "node:5",
+                "span": {
+                  "start": 33,
+                  "end": 37
+                },
+                "value": "\\"
+              }
+            }
+          },
+          {
+            "kind": "print",
+            "id": "node:6",
+            "span": {
+              "start": 40,
+              "end": 58
+            },
+            "format": {
+              "id": "node:7",
+              "span": {
+                "start": 49,
+                "end": 53
+              },
+              "value": "{}"
+            },
+            "pieces": [
+              {
+                "kind": "argument"
+              }
+            ],
+            "argument": {
+              "kind": "identifier",
+              "id": "node:8",
+              "span": {
+                "start": 55,
+                "end": 56
+              },
+              "name": "s",
+              "bindingId": "binding:0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "diagnostics": []
+}

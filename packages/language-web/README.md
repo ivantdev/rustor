@@ -27,7 +27,7 @@ const revision = client.analyze(sourceExacta);
 
 | Comando | Qué hace |
 | --- | --- |
-| `pnpm --filter @rustor/language-web test` | Unidades, protocolo del Worker y paridad con los goldens Rust de `examples/language/` (180 casos) |
+| `pnpm --filter @rustor/language-web test` | Unidades, protocolo del Worker y paridad con los goldens Rust de `examples/language/` (188 casos) |
 | `pnpm --filter @rustor/language-web typecheck` | `tsc` estricto |
 | `pnpm --filter @rustor/language-web fetch:antlr` | Descarga `antlr4-4.13.2-complete.jar` de Maven Central y verifica su SHA-256 en `tools/` (ignorado por git) |
 | `pnpm --filter @rustor/language-web generate` / `check:generated` | Regenera `src/generated/` con Java 17+, o comprueba que esté al día |

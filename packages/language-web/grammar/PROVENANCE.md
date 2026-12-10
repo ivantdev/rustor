@@ -12,6 +12,8 @@
 | `RustLexer.g4` | Se quitó la regla `SHEBANG` | Con `{SOF()}?` absorbía `#![...]` al inicio del archivo como comentario. El shebang lo detecta el análisis previo con la misma regla que el adaptador Rust. |
 | `RustLexer.g4` | `WHITESPACE` usa `Pattern_White_Space` (`\t \u000B \u000C espacio \u0085 \u200E \u200F \u2028 \u2029`) | `[\p{Zs}]` no aceptaba tabuladores y sí aceptaba U+00A0, al revés que Rust. |
 | `RustLexer.g4` | El predicado de `FLOAT_LITERAL` se evalúa después de los dígitos | Al estar en el borde izquierdo impedía cachear el estado inicial del DFA del lexer y el análisis era unas 100 veces más lento. La semántica es la misma. |
+| `RustLexer.g4` | `STRING_LITERAL` y `BYTE_STRING_LITERAL` excluyen la barra inversa de los caracteres ordinarios | Obliga a consumir cada escape completo y evita que un literal terminado en `\\` absorba código posterior. Se conservan las continuaciones LF/CRLF y los separadores `_` de escapes Unicode válidos. |
+| `RustLexer.g4` | `LINE_COMMENT` y `OUTER_LINE_DOC` excluyen CR/LF del primer carácter del comentario | Un comentario vacío no puede consumir la siguiente línea de código; conserva también el rango correcto del comentario. |
 | `RustParser.g4` | `letStatement` admite `else` + bloque | Para informar `let ... else` como construcción no soportada, igual que syn. |
 | `RustParser.g4` | `expressionWithBlock` admite `loopLabel blockExpression` | Bloques etiquetados `'a: { }`, como syn. |
 | `RustParser.g4` | `referenceType` admite `&&` | `&&T` es válido en Rust; se rechaza por la allowlist, no como error de sintaxis. |
