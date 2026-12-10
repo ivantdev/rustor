@@ -1,0 +1,13 @@
+{
+  "name": "rustor",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": { "node": ">=22.22.0" },
+  "scripts": {
+    "contracts:generate": "pnpm --filter @rustor/contracts-web generate",
+    "contracts:check": "pnpm --filter @rustor/contracts-web generate --check",
+    "check:web": "pnpm --filter @rustor/contracts-web check",
+    "build:web": "pnpm --filter @rustor/contracts-web build",
+    "test:web": "pnpm --filter @rustor/contracts-web test"
+  }
+}

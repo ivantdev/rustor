@@ -1,6 +1,6 @@
 # Specs de Rustor
 
-Estado: especificaciones de implementación, 5 de diciembre de 2026. La aplicación sigue sin implementar. Ninguna tarea, criterio o prueba se considera completada por existir este documento.
+Especificaciones de implementación del 5 de diciembre de 2026. Consultar el [tablero](tareas.md) para ver qué tareas se implementaron y cómo se han verificado.
 
 Estas specs convierten el plan en entregas verificables para personas y agentes. Cada entrega define contexto, entradas/salidas, límites, tareas y criterios observables. Los estados se mantienen únicamente en el [tablero de tareas](tareas.md); las evidencias se añaden allí al trabajar.
 
@@ -43,7 +43,7 @@ Estados válidos: `pendiente`, `en_curso`, `en_revision`, `terminada`, `bloquead
 
 Una tarea necesita todos sus AC, pruebas pertinentes reproducibles, contratos vigentes, ausencia de regresiones en sus consumidores y evidencia legible para el siguiente agente. Los criterios Dado/Cuando/Entonces son observables; las filas EARS describen las reglas que los motivan.
 
-Los nombres de comandos exactos se fijan en G1. Cada tarea registra los comandos que realmente existan; los comandos sugeridos en specs son objetivos para el bootstrap, no scripts instalados hoy. La evidencia esperada son logs acotados, fixtures y resultados de pruebas; no se requiere construir un sistema adicional de reportes.
+El [README](../../README.md#verificación-local-del-backend) contiene los comandos habilitados por G1. Cada tarea registra sus invocaciones reales y la evidencia acotada mediante logs, fixtures y resultados de pruebas.
 
 Las ampliaciones del alcance son tareas nuevas y explícitas. Los documentos actuales no autorizan publicar servicios, gastar dinero ni enviar mensajes externos. G0 conserva el requisito académico ya documentado de visto bueno antes de desarrollar; no se presupone que se haya obtenido.
 

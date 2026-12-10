@@ -1,0 +1,16 @@
+[package]
+name = "rustor-job"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustor-contracts.workspace = true
+rustor-engine.workspace = true
+rustor-runner-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

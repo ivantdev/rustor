@@ -1,6 +1,6 @@
 # Contratos entre componentes
 
-Versión inicial del contrato: `0.1`. Los tipos de este documento son especificación, no código ya implementado. La fuente de verdad será `crates/contracts`: tipos Serde y esquemas generados con Schemars. `packages/contracts-web` contendrá los JSON Schema y tipos TypeScript generados para la web, con validación Ajv. Las interfaces TypeScript siguientes describen el formato JSON, no una implementación duplicada. No mantener copias incompatibles a mano.
+La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema JSON Schema Draft 7, los tipos TypeScript y los validadores Ajv generados. `pnpm contracts:generate` regenera los tres artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
 
 ## Reglas comunes
 
@@ -11,7 +11,7 @@ Versión inicial del contrato: `0.1`. Los tipos de este documento son especifica
 - La capa ANTLR convierte sus índices al convenio anterior; no presupone que el runtime cuente UTF-16. El adaptador Rust propuesto usa spans de `proc_macro2` con `span-locations`, convierte rangos de bytes UTF-8 a UTF-16 y se contrasta con fixtures. Rustc requiere su propia conversión de bytes UTF-8.
 - Probar posiciones con tildes, caracteres fuera del BMP y CRLF. Un diagnóstico sin rango usa `span: null`.
 - Cada traza registra versiones de contrato, gramática ANTLR, parser autoritativo, modelo y compilador.
-- `clientRevision` es un entero creciente por editor; el servidor lo devuelve pero no lo interpreta como autorización ni identidad global.
+- `clientRevision` es un entero creciente por editor entre cero y `Number.MAX_SAFE_INTEGER`. El servidor devuelve el mismo valor. La autorización y las identidades se resuelven por separado.
 
 ## Fuente, AST y parser
 
@@ -32,7 +32,11 @@ type ExpressionKind = 'integer' | 'boolean' | 'string_literal' | 'identifier'
 
 El AST incluye `program` y `main`, declaraciones con nombre/tipo opcional/mutabilidad/inicializador, asignaciones con destino, bloques con instrucciones y expresiones con operandos explícitos. Los literales de cadena son argumentos de las operaciones admitidas; no un tipo `&str` general. `binary` lleva operador de allowlist y dos operandos; no código ejecutable. `borrow` indica mutabilidad y binding destino resuelto. El resolvedor crea IDs de binding y liga identificadores a ellos; el motor no busca variables globalmente por texto.
 
-Los paréntesis pueden desaparecer del AST, conservando un rango que cubra la expresión. `let x = x` debe resolver el inicializador antes de introducir el binding nuevo cuando se admita shadowing; el núcleo rechaza nombres repetidos. El crate `language` y el paquete `language-web` exponen el formato AST normalizado y diagnósticos a través de adaptadores distintos; la UI nunca transporta objetos de contexto ANTLR por JSON o `postMessage`.
+`program` lleva `main`. Los nodos `main` y `block` llevan `scopeId`, `body` y `closeSpan`, el rango de la llave de cierre. `let` lleva `bindingId`, `name`, `mutable`, `type` (nulo si se infiere) e `initializer`. `assign` lleva `target` y `value`. El destino es un nodo `binding` con `bindingId` o `dereference` con `referenceBindingId`. `print` lleva `format` y `argument`, nulo en la forma sin argumento. Una instrucción `expression` contiene `expression`.
+
+`integer`, `boolean` y `string_literal` llevan `value`. `identifier` y `clone` llevan `bindingId`; `push_str` lleva también `argument`, un literal. `string_from` solo lleva `argument`. `binary` lleva `operator` (`+`, `-`, `*`), `left` y `right`. `borrow` lleva `targetBindingId` y `mutable`. `dereference` lleva `referenceBindingId`.
+
+Los paréntesis se omiten del AST y se conserva su rango en la expresión normalizada. Para comparar adaptadores, los nodos reciben `node:1`, `node:2`, etc., en preorden del árbol normalizado. Los bindings se numeran desde `binding:1` en orden de declaración y los bloques desde `scope:1` en preorden, con `scope:main` reservado. El resolvedor analiza el inicializador antes de introducir su binding y rechaza nombres repetidos en el núcleo. Los consumidores tratan estos IDs como opacos. El crate `language` y el paquete `language-web` exponen el AST y los diagnósticos mediante adaptadores distintos. Ver el [AST de referencia](../../examples/contracts/ast-move.json).
 
 ## API HTTP v1
 
@@ -59,7 +63,7 @@ Ambas variantes incluyen `contractVersion`, `requestId`, `clientRevision` y `sou
 
 ### GET `/api/v1/health`
 
-Devuelve versión de servicio, contrato, gramática, parser autoritativo, modelo, compilador, disponibilidad del runner y verificación del perfil Podman. HTTP 503 si no puede admitir análisis. No incluye rutas, secretos ni código fuente.
+Devuelve `serviceVersion`, `contractVersion`, `grammarRevision`, `backendParserRevision`, `modelVersion`, `compilerVersion`, `runnerAvailable` y `podmanProfileVerified`. Las cuatro versiones del worker son nulas si no hay un perfil verificado. Devuelve HTTP 503 si no puede admitir análisis por indisponibilidad del runner o del perfil.
 
 ### Errores de transporte/servicio
 
@@ -172,3 +176,5 @@ Las identidades referidas pueden aparecer en el snapshot actual o en uno anterio
 7. La UI no publica una traza que exceda límites o falle validación de contrato.
 
 Ver [ejemplo completo de move](ejemplos/traza-move.json). Es un fixture de diseño; `grammarRevision` contiene un marcador explícito hasta importar la gramática. También contiene `backendParserRevision: PENDING_PARSER_DECISION`: el parser Rust aún está en diseño. Los fixtures generados por implementación deberán registrar commit de gramática, versión del parser Rust y revisión de su adaptador reales.
+
+El paquete `@rustor/contracts-web` expone `isAnalyzeRequest`, `isDiagnostic`, `isProgram`, `readTrace` y `readAnalyzeResponse`. Pasar el texto original a los validadores de posiciones. La lectura de una traza comprueba el SHA-256 de los bytes UTF-8 con Web Crypto, disponible en HTTPS y en `localhost`. El consumidor compara la revisión recibida con la solicitud activa antes de publicar la traza.

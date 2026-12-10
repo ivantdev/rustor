@@ -82,7 +82,7 @@ Los nodos no son conectables ni borrables por el usuario. La selección inspecci
 
 Los recursos liberados pueden conservarse como tombstones de historial, sin contenido accesible. Los scopes terminados y bindings movidos siguen registrados para explicar lo ocurrido, con un filtro para ocultar historial. La tabla textual de bindings se deriva del mismo snapshot que el diagrama.
 
-## Estructura futura del monorepo
+## Estructura del monorepo
 
 ```text
 apps/web/                  React, editor, Web Worker local y reproductor
@@ -93,6 +93,7 @@ crates/engine/             Valores, scopes, operaciones y snapshots en Rust
 crates/compiler/           Adaptador rustc y normalización de diagnósticos
 crates/job/                Worker aislado: parser, compilador y motor
 crates/runner/             Servicio privado del host y control fijo de Podman
+crates/runner/protocol/    Protocolo privado compartido por API, runner y job
 packages/language-web/     .g4, bases, generados y Visitor ANTLR TypeScript
 packages/contracts-web/    JSON Schema y tipos TypeScript generados; validación Ajv
 infra/containers/          Containerfiles API/job y perfil fijo de aislamiento
@@ -102,6 +103,6 @@ docs/                      Contexto, arquitectura, investigación y requisitos c
 docs/specs/                Entregas, AC, tareas, evidencias y plan de implementación
 ```
 
-Esta estructura es un diseño; la aplicación sigue sin implementar. Cargo agrupa los crates Rust y pnpm la web. Las dependencias apuntan hacia contratos; el motor consume nuestro AST, sin depender de React, Axum ni clases ANTLR/syn. Los tipos TypeScript se generan desde los contratos Rust. La API no controla Podman directamente ni ejecuta el parser en su proceso HTTP.
+Cargo agrupa los crates Rust y pnpm los paquetes web. El [tablero](../specs/tareas.md) distingue los componentes ya implementados de los pendientes. El motor consume el AST de contratos y el paquete web deriva sus tipos de la misma fuente Rust. El runner controla Podman y el job ejecuta el parser aislado.
 
 El protocolo privado del runner admite fuente, revisión y deadline, y cancelación de IDs internos. No admite comandos, rutas o configuración del contenedor. El detalle de aislamiento y presupuestos está en [operación](operacion-backend.md).

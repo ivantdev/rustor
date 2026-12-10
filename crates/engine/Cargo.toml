@@ -1,0 +1,11 @@
+[package]
+name = "rustor-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustor-contracts.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -2,7 +2,23 @@
 
 Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado: documentación y diseño, actualizado el 5 de diciembre de 2026.** Todavía no hay aplicación, parser generado, servidor ni comandos de instalación implementados. Las decisiones siguientes describen el sistema que se construirá. Las estimaciones contemplan siete días y ocho horas humanas por integrante: 24 horas entre tres personas, con apoyo de agentes de IA.
+**Estado del desarrollo.** El rol B aporta los contratos, el motor didáctico, la API, el runner privado y el ensamblaje del job. Las pruebas locales del backend usan fixtures y dobles declarados. El parser, el adaptador de producción de rustc, la web y la validación con la imagen Podman se siguen en el [tablero](docs/specs/tareas.md). El plan contempla siete días y ocho horas humanas por integrante.
+
+## Verificación local del backend
+
+Usar Linux para las pruebas de sockets, Rust **1.98.1** mediante `rustup`, Node.js **22.22.0** y pnpm **11.25.0**. Los archivos `rust-toolchain.toml`, `.node-version`, `Cargo.lock` y `pnpm-lock.yaml` documentan las versiones.
+
+```sh
+pnpm install --frozen-lockfile
+cargo build --workspace --locked
+cargo test --workspace --locked
+pnpm contracts:check
+pnpm check:web
+pnpm build:web
+pnpm test:web
+```
+
+Después de editar los tipos Rust, ejecutar `pnpm contracts:generate` para regenerar el esquema, los tipos y los validadores del paquete `@rustor/contracts-web`. `pnpm test:web` comprueba ese paquete. Los requisitos para arrancar API y runner y enlazar los adaptadores reales están en [operación del backend](docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
 
 ## Decisiones acordadas
 
@@ -49,7 +65,7 @@ Generar el parser, validar un programa con `rustc` y mostrar una traza mínima d
 
 ## Pendientes administrativos
 
-Asignar nombres a los roles A/B/C, obtener el visto bueno del profesor, confirmar fecha de entrega y elegir el destino de alojamiento. No se han contratado servicios ni publicado el proyecto.
+Registrar los nombres de A/B/C y la referencia formal al visto bueno que confirmó el equipo. Quedan por confirmar la fecha de entrega y el destino de alojamiento.
 
 ## Trabajo con agentes
 

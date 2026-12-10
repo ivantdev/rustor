@@ -12,7 +12,7 @@ Fuentes: [arquitectura](../../arquitectura/vision-general.md), [contratos HTTP](
 
 B edita `crates/api/`, `crates/runner/` y el ensamblaje de `crates/job/`. El job llama las interfaces de A y del motor; no duplica parser/semántica. C edita `infra/containers/` e `infra/systemd/`. Solo estos editores modifican sus archivos durante una tarea activa; A revisa el comando y sysroot sin competir por el Containerfile.
 
-El protocolo Unix privado se define aquí como operaciones conceptuales `analyze(source, clientRevision, deadline)` y `cancel(jobId)`. B concreta su codificación y framing acotado antes de implementar ambos extremos. El runner genera el ID del trabajo y asocia cancelación a la conexión autorizada; el ID no permite actuar sobre recursos arbitrarios. La receta de contenedor, imagen y rutas pertenecen al runner.
+El [protocolo Unix privado](../../arquitectura/operacion-backend.md#protocolo-unix-del-runner) define las operaciones de análisis, cancelación y salud. El runner genera el ID del trabajo y restringe su cancelación a la conexión autorizada. La receta de contenedor, imagen y rutas pertenecen al runner.
 
 Fuera de alcance: socket Podman en API, Podman anidado, contenedores privilegiados, API pública de comandos, persistencia y colas distribuidas.
 

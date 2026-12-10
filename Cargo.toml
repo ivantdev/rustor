@@ -1,0 +1,25 @@
+[workspace]
+members = ["crates/api", "crates/contracts", "crates/engine", "crates/job", "crates/runner", "crates/runner/protocol"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+rust-version = "1.98.1"
+
+[workspace.dependencies]
+rustor-contracts = { path = "crates/contracts" }
+rustor-engine = { path = "crates/engine" }
+rustor-job = { path = "crates/job" }
+rustor-runner = { path = "crates/runner" }
+rustor-runner-protocol = { path = "crates/runner/protocol" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+schemars = "=1.2.2"
+sha2 = "=0.10.9"
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+http-body-util = "=0.1.3"
+tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "=0.7.18", features = ["rt"] }
+uuid = { version = "=1.19.0", features = ["v4", "serde"] }
+tempfile = "=3.27.0"

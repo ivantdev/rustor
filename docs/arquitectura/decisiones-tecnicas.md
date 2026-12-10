@@ -1,6 +1,6 @@
 # Decisiones técnicas
 
-Estado: diseño actualizado el 5 de diciembre de 2026. Se adopta Rust para el backend y Podman para el despliegue. Las integraciones siguen pendientes; las versiones efectivas se fijarán en los lockfiles y las imágenes al implementar. La sustitución del parser autoritativo por `syn` es una propuesta que debe validarse en D1, no una integración ya comprobada.
+El proyecto usa Rust para el backend y Podman para el despliegue. Los lockfiles del workspace fijan las dependencias del rol B. La elección del parser autoritativo se valida en A1 y los digests de las imágenes se registran en C4.
 
 ## Stack elegido
 
@@ -27,7 +27,7 @@ Estado: diseño actualizado el 5 de diciembre de 2026. Se adopta Rust para el ba
 
 Node.js queda como herramienta de desarrollo/build de la web y generación de tipos; no se requiere en los contenedores de API o análisis. Cargo puede descargar dependencias del proyecto al construir las imágenes; los programas enviados por usuarios no pueden incorporar dependencias.
 
-La versión local observada de Rust fue `rustc 1.98.1`; es una candidata que debe verificarse y fijarse con `rust-toolchain.toml`, `Cargo.lock` e imagen por digest. No se presupone un tag de imagen. Java es dependencia de generación ANTLR durante desarrollo. Herramienta y runtime ANTLR deben coincidir exactamente; gramática, bases TypeScript y licencia se importarán desde un commit fijo.
+`rust-toolchain.toml` fija Rust 1.98.1, la versión probada por el rol B. El workspace web usa Node.js 22.22.0 y pnpm 11.25.0. C4 fija la imagen por digest. Java es dependencia de generación ANTLR durante desarrollo. Herramienta y runtime ANTLR deben coincidir exactamente. Gramática, bases TypeScript y licencia se importarán desde un commit fijo.
 
 ## ADR-001: backend en Rust
 
