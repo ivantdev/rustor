@@ -46,7 +46,11 @@ struct Shared {
     limit: usize,
 }
 
-fn spawn_reader(mut stream: impl Read + Send + 'static, shared: Arc<Shared>) -> Receiver<Vec<u8>> {
+fn spawn_reader(
+    mut stream: impl Read + Send + 'static,
+    shared: Arc<Shared>,
+    stream_limit: usize,
+) -> Receiver<Vec<u8>> {
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         let mut collected = Vec::new();
@@ -56,7 +60,7 @@ fn spawn_reader(mut stream: impl Read + Send + 'static, shared: Arc<Shared>) -> 
                 Ok(0) | Err(_) => break,
                 Ok(read) => {
                     let total = shared.total.fetch_add(read, Ordering::SeqCst) + read;
-                    if total > shared.limit {
+                    if total > shared.limit || collected.len() + read > stream_limit {
                         shared.exceeded.store(true, Ordering::SeqCst);
                         break;
                     }
@@ -71,9 +75,16 @@ fn spawn_reader(mut stream: impl Read + Send + 'static, shared: Arc<Shared>) -> 
 
 /// Ejecuta el comando sin entrada estándar. Al vencer el plazo o superar la salida, termina el proceso
 /// y solo devuelve después de confirmar que salió.
-pub fn run_bounded(
+pub fn run_bounded(command: Command, limits: ProcessLimits) -> Result<ProcessOutput, ProcessError> {
+    run_bounded_with_stderr_limit(command, limits, limits.output_limit)
+}
+
+/// A trace-producing driver has a larger stdout protocol, while compiler
+/// diagnostics on stderr retain the independent compiler-output budget.
+pub fn run_bounded_with_stderr_limit(
     mut command: Command,
     limits: ProcessLimits,
+    stderr_limit: usize,
 ) -> Result<ProcessOutput, ProcessError> {
     command
         .stdin(Stdio::null())
@@ -88,11 +99,11 @@ pub fn run_bounded(
     let stdout = child
         .stdout
         .take()
-        .map(|stream| spawn_reader(stream, Arc::clone(&shared)));
+        .map(|stream| spawn_reader(stream, Arc::clone(&shared), limits.output_limit));
     let stderr = child
         .stderr
         .take()
-        .map(|stream| spawn_reader(stream, Arc::clone(&shared)));
+        .map(|stream| spawn_reader(stream, Arc::clone(&shared), stderr_limit));
     let started = Instant::now();
     let status = loop {
         if shared.exceeded.load(Ordering::SeqCst) {

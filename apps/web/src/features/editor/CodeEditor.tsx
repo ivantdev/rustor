@@ -24,7 +24,6 @@ type Props = {
   trace?: Trace;
   step: Snapshot;
   source: string;
-  readOnly: boolean;
   span: Span | null;
   onChange: (source: string) => void;
 };
@@ -38,7 +37,12 @@ const rustHighlight = HighlightStyle.define([
 const editorTheme = EditorView.theme(
   {
     '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text)', fontSize: '12px' },
-    '.cm-scroller': { fontFamily: 'var(--font-code)', lineHeight: '1.8' },
+    '.cm-scroller': {
+      fontFamily: 'var(--font-code)',
+      lineHeight: '1.8',
+      overflow: 'auto',
+      overscrollBehavior: 'contain',
+    },
     '.cm-content': { padding: '14px 0', caretColor: 'var(--primary)' },
     '.cm-line': { padding: '2px 12px', borderLeft: '2px solid transparent' },
     '.cm-current-step': { backgroundColor: '#1B355C66', borderLeftColor: 'var(--primary)' },
@@ -80,7 +84,6 @@ const executionGutter = new ExecutionGutter();
 export const CodeEditor = memo(function CodeEditor({
   diagnostics,
   source,
-  readOnly,
   span,
   onChange,
   trace,
@@ -106,7 +109,6 @@ export const CodeEditor = memo(function CodeEditor({
           lineNumbers(),
           history(),
           rust(),
-          EditorView.lineWrapping,
           syntaxHighlighting(rustHighlight),
           bracketMatching(),
           // Tab moves focus; editor never traps keyboard users.
@@ -170,12 +172,11 @@ export const CodeEditor = memo(function CodeEditor({
     }
     const decorations = Decoration.set(marks, true);
     const extensions = [
-      EditorState.readOnly.of(readOnly),
-      EditorView.editable.of(!readOnly),
       EditorView.contentAttributes.of({
         'aria-label': 'Código Rust',
         'aria-multiline': 'true',
-        'aria-readonly': String(readOnly),
+        'aria-readonly': 'false',
+        'aria-describedby': 'code-status',
         role: 'textbox',
         tabindex: '0',
         spellcheck: 'false',
@@ -200,9 +201,14 @@ export const CodeEditor = memo(function CodeEditor({
             },
           }
         : {}),
-      effects: compartment.current.reconfigure(extensions),
+      effects: [
+        compartment.current.reconfigure(extensions),
+        ...(span
+          ? [EditorView.scrollIntoView(offset(span.start), { y: 'nearest', x: 'nearest' })]
+          : []),
+      ],
     });
     change.current = previous;
-  }, [source, readOnly, span, declarations, step, diagnostics]);
+  }, [source, span, declarations, step, diagnostics]);
   return <div className={styles.editor} ref={container} />;
 });

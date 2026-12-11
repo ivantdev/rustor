@@ -10,11 +10,10 @@ PublishPort=127.0.0.1:8088:8080
 Network=rustor.network
 ReadOnly=true
 User=10001:10001
-Tmpfs=/tmp:rw,nodev,nosuid,noexec,size=16m,uid=10001,gid=10001
 DropCapability=all
 NoNewPrivileges=true
 LogDriver=none
-PodmanArgs=--pull=never --memory=128m --pids-limit=64
+PodmanArgs=--pull=never --memory=128m --pids-limit=64 --mount=type=tmpfs,destination=/tmp,rw,nodev,nosuid,noexec,tmpfs-size=16m,tmpfs-mode=0700,U=true
 
 [Service]
 Restart=on-failure

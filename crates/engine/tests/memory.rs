@@ -167,6 +167,7 @@ fn run(source: &str) -> Result<Trace, ModelError> {
         contract_version: CONTRACT_VERSION,
         client_revision: 1,
         source: source.into(),
+        stdin: String::new(),
     };
     let LanguageResult::Analysis(analysis) = parse_source(source) else {
         panic!("el fixture requiere un AST");

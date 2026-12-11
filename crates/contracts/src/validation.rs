@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::ast::{Program, TypeName};
 use crate::limits;
 use crate::positions::SourceIndex;
-use crate::source::source_sha256;
+use crate::source::{source_sha256, stdin_sha256};
 use crate::trace::{
     AllocationState, Binding, BindingState, Loan, LoanState, Snapshot, Trace, TraceEvent, Value,
 };
@@ -75,12 +75,19 @@ impl Program {
 
 impl Trace {
     pub fn validate(&self) -> Result<(), ContractError> {
-        if self.source.len() > limits::SOURCE_BYTES || self.snapshots.len() > limits::SNAPSHOTS {
-            return Err(ContractError::Limit("fuente o cantidad de snapshots"));
+        if self.source.len() > limits::SOURCE_BYTES
+            || self.stdin.len() > limits::STDIN_BYTES
+            || self.snapshots.len() > limits::SNAPSHOTS
+        {
+            return Err(ContractError::Limit(
+                "fuente, stdin o cantidad de snapshots",
+            ));
         }
         json_len_within(self, limits::TRACE_BYTES)?;
         if self.client_revision > limits::CLIENT_REVISION_MAX
             || self.source_sha256 != source_sha256(&self.source)
+            || (self.contract_version == crate::ContractVersion::V0_2
+                && self.stdin_sha256 != stdin_sha256(&self.stdin))
             || [
                 &self.trace_id,
                 &self.grammar_revision,
@@ -135,6 +142,87 @@ impl Trace {
                 ));
             }
             history.validate(snapshot)?;
+            if let Some(runtime) = &snapshot.runtime {
+                if snapshot.stdout.len() + runtime.stderr.len() > limits::DIDACTIC_STDOUT_BYTES {
+                    return Err(ContractError::Limit("salida capturada MIR"));
+                }
+                runtime.validate(&offsets, self.stdin.len())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl crate::trace::RuntimeState {
+    pub fn validate(&self, source: &SourceIndex, stdin_len: usize) -> Result<(), ContractError> {
+        use crate::trace::{RuntimeArray, RuntimeSegment, RuntimeValue};
+        if self.stdin_offset > stdin_len
+            || self.stderr.len() > limits::DIDACTIC_STDOUT_BYTES
+            || self.stack.frames.len() > 128
+            || self.heap.ids.len() != self.heap.locations.len()
+        {
+            return Err(ContractError::Invalid("límites de memoria MIR"));
+        }
+        let frames = self
+            .stack
+            .frames
+            .iter()
+            .map(|f| &f.id)
+            .collect::<HashSet<_>>();
+        let heaps = self.heap.ids.iter().collect::<HashSet<_>>();
+        if frames.len() != self.stack.frames.len()
+            || heaps.len() != self.heap.ids.len()
+            || frames.iter().any(|id| id.is_empty())
+            || heaps.iter().any(|id| id.is_empty())
+        {
+            return Err(ContractError::Invalid("identidades de memoria MIR"));
+        }
+        let mut pending = self
+            .heap
+            .locations
+            .iter()
+            .map(|v| (v, 0))
+            .collect::<Vec<_>>();
+        for frame in &self.stack.frames {
+            if frame.location.is_some_and(|s| !source.is_valid_span(s)) {
+                return Err(ContractError::Invalid("rango de frame MIR"));
+            }
+            pending.extend(frame.locals.iter().map(|local| (&local.value, 0)));
+        }
+        let mut count = 0;
+        while let Some((value, depth)) = pending.pop() {
+            count += 1;
+            if depth > 64 || count > 10000 {
+                return Err(ContractError::Limit("complejidad de memoria MIR"));
+            }
+            match value {
+                RuntimeValue::Tuple(items) | RuntimeValue::Array(RuntimeArray::All(items)) => {
+                    pending.extend(items.iter().map(|v| (v, depth + 1)))
+                }
+                RuntimeValue::Array(RuntimeArray::Only(items, last)) => {
+                    pending.extend(items.iter().map(|v| (v, depth + 1)));
+                    pending.push((last, depth + 1));
+                }
+                RuntimeValue::Adt { fields, .. } => {
+                    pending.extend(fields.iter().map(|(_, v)| (v, depth + 1)))
+                }
+                RuntimeValue::Pointer { path, .. } => {
+                    let valid = match &path.segment {
+                        RuntimeSegment::Heap { index } => *index < self.heap.locations.len(),
+                        RuntimeSegment::Stack { frame, local } => {
+                            self.stack.frames.get(*frame).is_some_and(|f| {
+                                f.locals
+                                    .iter()
+                                    .any(|v| v.id.as_ref().unwrap_or(&v.name) == local)
+                            })
+                        }
+                    };
+                    if !valid || path.parts.len() > 64 {
+                        return Err(ContractError::Invalid("destino de puntero MIR"));
+                    }
+                }
+                _ => {}
+            }
         }
         Ok(())
     }

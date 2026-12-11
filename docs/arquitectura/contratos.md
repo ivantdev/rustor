@@ -1,6 +1,6 @@
 # Contratos entre componentes
 
-La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema de lenguaje JSON Schema 2020-12, el esquema HTTP y de traza Draft 7, sus tipos TypeScript y los validadores Ajv. `pnpm contracts:generate` regenera los artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
+La versión vigente para peticiones y trazas nuevas es `0.2`; `0.1` se conserva para trazas importadas y solicitudes antiguas, cuya entrada se interpreta como vacía. Los tipos Serde de `crates/contracts` son la fuente de los esquemas Schemars. `packages/contracts-web` contiene el esquema de lenguaje JSON Schema 2020-12, el esquema HTTP y de traza Draft 7, sus tipos TypeScript y los validadores Ajv. `pnpm contracts:generate` regenera los artefactos y `pnpm contracts:check` comprueba su reproducibilidad. Las interfaces siguientes describen el formato JSON.
 
 ## Reglas comunes
 
@@ -12,6 +12,7 @@ La versión inicial del contrato es `0.1`. Los tipos Serde de `crates/contracts`
 - Probar posiciones con tildes, caracteres fuera del BMP y CRLF. Un diagnóstico sin rango usa `span: null`.
 - Cada traza registra versiones de contrato, gramática ANTLR, parser autoritativo, modelo y compilador.
 - `clientRevision` es un entero creciente por editor entre cero y `Number.MAX_SAFE_INTEGER`. El servidor devuelve el mismo valor. La autorización y las identidades se resuelven por separado.
+- `stdin` conserva texto UTF-8 exacto en una cadena separada de la fuente; su hash SHA-256 no se concatena con `sourceSha256`. El máximo independiente es 16 KiB UTF-8.
 
 ## Fuente, AST y parser
 
@@ -44,13 +45,14 @@ Los paréntesis se omiten y su rango se conserva en la expresión normalizada. L
 
 ```json
 {
-  "contractVersion": "0.1",
+  "contractVersion": "0.2",
   "clientRevision": 7,
-  "source": "fn main() { let x: i32 = 5; println!(\"{}\", x); }"
+  "source": "fn main() { let x: i32 = 5; println!(\"{}\", x); }",
+  "stdin": ""
 }
 ```
 
-El servidor fija rutas, argumentos, compilador, imagen y edición 2021. La petición transporta el texto exacto. En el job, `syn` y la allowlist producen el AST autoritativo. El navegador usa ANTLR para el análisis local. Ambos adaptadores se comparan con el corpus común.
+El servidor fija rutas, argumentos, compilador, imagen y edición 2021. La petición 0.2 transporta fuente e `stdin` exactos; los campos se correlacionan con hashes independientes. La omisión de `stdin` en una petición 0.1 equivale a cadena vacía. En el job, `syn` y la allowlist producen el AST autoritativo. El navegador usa ANTLR para el análisis local. Ambos adaptadores se comparan con el corpus común.
 
 Respuesta HTTP 200, unión discriminada por `outcome`:
 
@@ -59,7 +61,7 @@ Respuesta HTTP 200, unión discriminada por `outcome`:
 | `trace` | `trace` | Compilador aceptó y el modelo produjo una traza completa |
 | `diagnostics` | `stage`, `diagnostics` | Etapa `syntax`, `support`, `compile` o `model` no permite una traza válida |
 
-Ambas variantes incluyen `contractVersion`, `requestId`, `clientRevision` y `sourceSha256`. Un resultado fuera del subconjunto usa etapa `support`, origen `subset`; no falsifica un error del compilador. Si el motor falla después de compilar, se devuelve etapa `model`, sin una traza parcial presentada como completa.
+Ambas variantes incluyen `contractVersion`, `requestId`, `clientRevision`, `sourceSha256` y `stdinSha256`. Un resultado fuera del subconjunto usa etapa `support`, origen `subset`; no falsifica un error del compilador. Si el motor falla después de compilar, se devuelve etapa `model`, sin una traza parcial presentada como completa.
 
 ### GET `/api/v1/health`
 
@@ -97,13 +99,17 @@ Se preservan mensajes y códigos del compilador. Las ubicaciones ajenas al archi
 
 ## Traza
 
+Ampliación S08 en contrato 0.2: cada snapshot puede incluir `runtime` con stack por invocación, valores genéricos ADT/tuplas/arrays y lugares de puntero, heap con identidades opacas estables y consumo de stdin en bytes UTF-8. Su origen es interpretación MIR; no se convierten datos dinámicos en préstamos estáticos NLL inventados. El núcleo 0.1 y su vista didáctica conservan sus campos anteriores. El modelo registra la versión efectiva del intérprete. Los campos runtime se generan desde los tipos Rust y se validan antes de reproducir. El job mantiene los presupuestos vigentes y devuelve solo una traza completa tras terminar y limpiar.
+
 ```ts
 type Trace = {
-  contractVersion: '0.1';
+  contractVersion: '0.1' | '0.2';
   traceId: string;
   clientRevision: number;
   source: string;
   sourceSha256: string;
+  stdin: string;
+  stdinSha256: string;
   executionKind: 'didactic';
   grammarRevision: string;
   backendParserRevision: string; // parser/adaptador autoritativo, distinto de la gramática web

@@ -71,6 +71,28 @@ El coste es mantener dos adaptadores: Visitor ANTLR en TypeScript y normalizaci�
 
 La integración local comprobó la regeneración ANTLR y la paridad sobre el corpus, incluidos tildes, emoji y CRLF. La suite conserva el caso conocido del espacio U+00A0 fuera del subconjunto como omisión documentada. Ver las [pruebas de paridad](../../packages/language-web/test/parity.test.ts) y la [evidencia de integración](../specs/tareas.md#integración-local-de-a-y-b).
 
+## ADR-007: ampliación sobre MIR y reutilización de un intérprete
+
+Dirección elegida para S08 el 11 de diciembre de 2026 a partir del encargo de Iván: admitir tipos y métodos definidos por el usuario con el menor coste sostenible, conservando rendimiento acotado y aislamiento. **Adoptada e implementada en S08.** El stack combina el núcleo de ADR-004/006 con el nuevo intérprete MIR; [evidencia y limitaciones](../specs/008-lenguaje-ampliado/evidencia-integracion.md).
+
+No se implementa una semántica por cada nombre de struct. Un intérprete representa definiciones de tipos, campos, variantes y operaciones de forma general. Sin embargo, ampliar el AST propio hasta cubrir Rust amplio obliga a mantener resolución de tipos/métodos, patrones, genéricos, biblioteca estándar y semántica de ejecución. El objetivo ampliado hace preferible investigar reutilización antes de ampliar ese motor.
+
+Se elige mantener compilación e interpretación en el backend aislado y apoyar el nuevo motor en MIR y un intérprete existente, priorizando Miri y el trabajo de visualización de Aquascope. Se conservan API/runner, límites operativos y reproducción local por snapshots; no se migra ahora a Wasm ni se escribe otro intérprete MIR desde cero. La prueba de viabilidad y la integración real interpretan el árbol. Se fijan Miri `e88582ada7b20800d4257f13634d4e54b9757a9f` y Aquascope `f2d0a06034b86765a91f10b7c8e40ec31ecb87a6`, con las fuentes y licencias distribuidas en `tools/mir-runtime/`.
+
+MIR forma parte de rustc y resuelve tipos, llamadas, movimientos y places; no es un ejecutor ni un protocolo JSON de trazas. El MIR textual está destinado a personas y puede cambiar. La integración con las interfaces del compilador o rustc_public requiere componentes y toolchain fijados; no se plantea parsear `--emit=mir` como una API estable. El compilador usado para validar debe corresponder al intérprete; no se validará con una versión para ejecutar MIR de otra. API y runner pueden conservar su toolchain estable.
+
+### Componente adoptado y límites
+
+Se revisó Aquascope en el commit [`f2d0a06034b86765a91f10b7c8e40ec31ecb87a6`](https://github.com/cognitive-engineering-lab/aquascope/tree/f2d0a06034b86765a91f10b7c8e40ec31ecb87a6), con licencia MIT y toolchain `nightly-2026-05-01`. Su modelo `MValue::Adt` representa nombre, variante y campos de forma genérica; `MTrace` incluye stack, heap y pasos. Esto justifica evaluar reutilización, no demuestra compatibilidad completa ni menor latencia.
+
+La revisión encontró que su configuración silencia stdout/stderr, desactiva validación y borrow tracker, y acumula pasos en un vector sin el límite de Rustor. No se copiará esa configuración suponiendo que preserva nuestras garantías o los eventos de préstamos. Hay que resolver captura de salida, límites durante la evaluación y correspondencia de snapshots/identidades. Los hechos estáticos del borrow checker y los mecanismos dinámicos de aliasing de Miri no se presentan como equivalentes.
+
+El adaptador usa buffers virtuales para stdin/stdout/stderr, EOF inmediato, captura final de stdout sin salto de línea y límites durante evaluación. Se mantienen borrowck real y `-Funsafe-code`; no se usa el reemplazo de borrowck upstream. Se corrigieron layouts de campos/variantes, IDs de locales por StorageLive y llamadas, movimientos parciales y enteros de 128 bits. El informe S08 registra casos reales, coste observado, límites y limpieza. No se afirma una ventaja de rendimiento sobre otras alternativas sin una comparación.
+
+El aislamiento propio de Miri **no es un sandbox de seguridad**, según su documentación. Se mantiene el job rootless, sin red ni montajes del host, sin privilegios y con límites; no se expone Cargo del usuario ni un servicio upstream directamente. Dependencias, sysroot e imágenes se preparan en build, nunca se descargan por análisis. La sustitución exige preservar las comprobaciones de perfil y la distinción entre compilación, límites y errores de infraestructura.
+
+Fuentes: [MIR](https://rustc-dev-guide.rust-lang.org/mir/index.html), [integración de rustc_public](https://rust-lang.github.io/rustc_public/initial.html), [Miri y su aislamiento](https://github.com/rust-lang/miri/blob/master/README.md), [valores de Aquascope](https://github.com/cognitive-engineering-lab/aquascope/blob/f2d0a06034b86765a91f10b7c8e40ec31ecb87a6/crates/aquascope/src/interpreter/mvalue.rs), [evaluación de Aquascope](https://github.com/cognitive-engineering-lab/aquascope/blob/f2d0a06034b86765a91f10b7c8e40ec31ecb87a6/crates/aquascope/src/interpreter/step.rs).
+
 ## Cambios y fuentes
 
 Los cambios que afectan a varios componentes actualizan esta página, [contratos](contratos.md), alcance y plan. El cambio Rust/Podman añade trabajo de interoperabilidad dentro de las mismas 24 horas humanas; D1 y D2 son controles reales para reducir alcance si hace falta.

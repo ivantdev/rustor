@@ -119,21 +119,6 @@
   padding: 2px 8px;
   font: 10px var(--font-body);
 }
-.editorModes {
-  display: flex;
-  padding: 5px 8px;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-}
-.editorModes button {
-  font-size: 10px;
-  min-height: 26px;
-  padding: 4px 8px;
-}
-.editorModes button[aria-pressed='true'] {
-  color: var(--primary);
-  background: var(--primary-container);
-}
 .editorFoot {
   padding: 10px 14px;
   border-top: 1px solid var(--border);
@@ -161,6 +146,37 @@
   font-size: 11px;
   margin: 6px 0 0;
   line-height: 1.7;
+}
+.stale button {
+  margin-block-start: 8px;
+}
+.pendingMemory {
+  flex: 1;
+  min-block-size: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.pendingMemory h2,
+.pendingInspector h2 {
+  margin: 0;
+  color: var(--text);
+  font: 600 15px var(--font-title);
+}
+.pendingMemory p {
+  max-inline-size: 34ch;
+  margin: 0;
+}
+.pendingInspector {
+  padding: 20px;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+  color: var(--text-muted);
 }
 .localAnalysis {
   padding: 7px 14px;

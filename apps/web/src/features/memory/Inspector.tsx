@@ -14,11 +14,16 @@ import {
   scopeName,
   utf8Bytes,
 } from './presentation';
+import { RuntimeInspector } from './RuntimeInspector';
 import { stateLabel } from './scene';
 
 import styles from './Inspector.module.css';
 
-export function Inspector({
+export function Inspector(props: Parameters<typeof LegacyInspector>[0]) {
+  return props.step.runtime ? <RuntimeInspector {...props} /> : <LegacyInspector {...props} />;
+}
+
+function LegacyInspector({
   trace,
   step,
   selectedId,

@@ -17,15 +17,16 @@ import styles from './OutputPanel.module.css';
 export function OutputPanel({
   step,
   diagnostics,
-  traceSource,
   busy,
+  tab,
+  onTabChange,
 }: {
-  step: Snapshot;
+  step: Snapshot | null;
   diagnostics: { items: Diagnostic[]; source: string; stage: string };
-  traceSource: string;
   busy: boolean;
+  tab: string;
+  onTabChange: (tab: string) => void;
 }) {
-  const [tab, setTab] = useState('console');
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const errors = diagnostics.items.filter((d) => d.severity === 'error').length;
@@ -39,7 +40,7 @@ export function OutputPanel({
           label="Paneles inferiores"
           value={tab}
           onChange={(id) => {
-            setTab(id);
+            onTabChange(id);
             setCollapsed(false);
           }}
           items={[
@@ -105,8 +106,21 @@ export function OutputPanel({
           {tab === 'console' ? (
             <div className={styles.console}>
               <span aria-hidden="true">$</span>
-              <pre>{step.stdout || '(sin salida en stdout)'}</pre>
-              <small>Salida hasta el paso {step.index}</small>
+              <pre>
+                {step
+                  ? step.stdout || '(sin salida en stdout)'
+                  : 'Analiza este código para ver su salida.'}
+              </pre>
+              {step ? <small>Salida hasta el paso {step.index}</small> : null}
+              {step?.runtime ? (
+                <small>{step.runtime.stdinOffset} bytes leídos de stdin · interpretación MIR</small>
+              ) : null}
+              {step?.runtime?.stderr ? (
+                <>
+                  <strong>stderr</strong>
+                  <pre>{step.runtime.stderr}</pre>
+                </>
+              ) : null}
             </div>
           ) : tab === 'diagnostics' ? (
             <>
@@ -116,9 +130,6 @@ export function OutputPanel({
                 </strong>
                 <span>{diagnostics.stage}</span>
               </div>
-              {diagnostics.source !== traceSource ? (
-                <p>Estos diagnósticos pertenecen al borrador analizado, no a la traza anterior.</p>
-              ) : null}
               {diagnostics.items.length ? (
                 <ul className={styles.messages}>
                   {diagnostics.items.map((d, i) => (
@@ -150,7 +161,7 @@ export function OutputPanel({
             </>
           ) : (
             <ol className={styles.events}>
-              {step.events.map((event, i) => (
+              {step?.events.map((event, i) => (
                 <li key={`${event.kind}:${i}`}>
                   <code>{event.kind}</code>
                   <span>{event.message}</span>

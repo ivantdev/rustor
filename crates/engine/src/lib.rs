@@ -10,7 +10,7 @@ use rustor_contracts::ast::{
 };
 use rustor_contracts::diagnostic::Diagnostic;
 use rustor_contracts::limits;
-use rustor_contracts::source::{source_sha256, Span};
+use rustor_contracts::source::{source_sha256, stdin_sha256, Span};
 use rustor_contracts::trace::{
     Allocation, AllocationKind, AllocationState, Binding, BindingState, Compiler, CompilerStatus,
     ExecutionKind, Frame, Loan, LoanState, Scope, Snapshot, Trace, TraceEvent, Value,
@@ -76,6 +76,8 @@ pub fn interpret(
         client_revision: request.client_revision,
         source: request.source.clone(),
         source_sha256: source_sha256(&request.source),
+        stdin: request.stdin.clone(),
+        stdin_sha256: stdin_sha256(&request.stdin),
         execution_kind: ExecutionKind::Didactic,
         grammar_revision: metadata.grammar_revision,
         backend_parser_revision: metadata.backend_parser_revision,
@@ -152,6 +154,7 @@ impl Interpreter {
             return Err(ModelError::Limit("cantidad de snapshots"));
         }
         let step = Snapshot {
+            runtime: None,
             index: index as u32,
             span,
             events,

@@ -2,6 +2,7 @@ import { type Diagnostic, type Trace, limits } from '@rustor/contracts-web';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 import { analyzeSource } from '@/features/analysis/client';
+import { runtimeHeapId, runtimeLocalId } from '@/features/memory/runtime';
 import { sessionReducer } from '@/features/trace/reducer';
 import { parseTrace } from '@/features/trace/validation';
 
@@ -13,6 +14,7 @@ export function useTraceSession(initialTrace: Trace) {
     trace: initialTrace,
     cursor: 0,
     draft: initialTrace.source,
+    stdinDraft: initialTrace.stdin,
     revision: 1,
     provenance: 'demo',
     selectedId: null,
@@ -45,11 +47,19 @@ export function useTraceSession(initialTrace: Trace) {
     step.bindings.filter((binding) => binding.state === 'live').at(-1)?.id ??
     step.bindings.at(-1)?.id ??
     step.heap.at(-1)?.id ??
+    (step.runtime?.stack.frames.at(-1)?.locals[0]
+      ? runtimeLocalId(
+          step.runtime.stack.frames.at(-1)!.id,
+          step.runtime.stack.frames.at(-1)!.locals[0]!.id ??
+            step.runtime.stack.frames.at(-1)!.locals[0]!.name,
+        )
+      : null) ??
+    (step.runtime?.heap.ids[0] ? runtimeHeapId(step.runtime.heap.ids[0]) : null) ??
     null;
-  const stale = session.draft !== trace.source;
+  const stale = session.draft !== trace.source || session.stdinDraft !== trace.stdin;
   const currentDiagnostics = diagnostics ?? {
-    items: trace.diagnostics,
-    source: trace.source,
+    items: stale ? [] : trace.diagnostics,
+    source: stale ? session.draft : trace.source,
     stage: session.provenance === 'demo' ? 'fixture manual' : 'traza',
   };
 
@@ -62,9 +72,18 @@ export function useTraceSession(initialTrace: Trace) {
   function edit(source: string) {
     if (request.current)
       setNotice({ text: 'El análisis anterior se canceló porque cambió el código.', kind: 'info' });
+    else setNotice(null);
     invalidate();
     setDiagnostics(null);
     dispatch({ type: 'edit', source });
+  }
+  function editStdin(stdin: string) {
+    if (request.current)
+      setNotice({ text: 'El análisis anterior se canceló porque cambió stdin.', kind: 'info' });
+    else setNotice(null);
+    invalidate();
+    setDiagnostics(null);
+    dispatch({ type: 'edit_stdin', stdin });
   }
   function commitTrace(next: Trace, provenance: 'demo' | 'import' | 'backend', revision: number) {
     dispatch({ type: 'load', trace: next, provenance, revision });
@@ -94,31 +113,32 @@ export function useTraceSession(initialTrace: Trace) {
         });
     }
   }
-  async function analyze() {
+  async function analyze(): Promise<'trace' | 'diagnostics' | undefined> {
     invalidate();
     const current = ticket.current;
-    const { draft, revision } = sessionRef.current;
+    const { draft, stdinDraft, revision } = sessionRef.current;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setNotice(null);
     setDiagnostics(null);
     try {
-      const result = await analyzeSource(draft, revision, controller.signal);
+      const result = await analyzeSource(draft, stdinDraft, revision, controller.signal);
       if (current !== ticket.current || sessionRef.current.revision !== revision) return;
       if (result.outcome === 'trace') {
         commitTrace(result.trace, 'backend', revision);
         setNotice({
-          text: 'Análisis completo. La traza está disponible sin nuevas consultas.',
+          text: `Análisis completo. ${result.trace.snapshots.length} pasos cargados; recórrelos con los controles inferiores.`,
           kind: 'info',
         });
       } else {
         setDiagnostics({ items: result.diagnostics, source: draft, stage: result.stage });
         setNotice({
-          text: 'El análisis devolvió diagnósticos. Se conserva la traza anterior.',
+          text: 'El programa tiene errores. Revisa los diagnósticos del código analizado.',
           kind: 'info',
         });
       }
+      return result.outcome;
     } catch (error) {
       if (current !== ticket.current) return;
       const text =
@@ -195,7 +215,19 @@ export function useTraceSession(initialTrace: Trace) {
     notice,
     busy,
     currentDiagnostics,
+    hasAnalysisErrors: diagnostics?.items.some((item) => item.severity === 'error') ?? false,
     edit,
+    editStdin,
+    restoreSource: () => {
+      invalidate();
+      setDiagnostics(null);
+      dispatch({
+        type: 'load',
+        trace,
+        provenance: sessionRef.current.provenance,
+        revision: sessionRef.current.revision + 1,
+      });
+    },
     load,
     analyze,
     cancel,

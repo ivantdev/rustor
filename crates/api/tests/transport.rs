@@ -373,6 +373,31 @@ async fn rejects_invalid_requests_before_admission_and_honors_both_size_boundari
 }
 
 #[tokio::test]
+async fn rejects_stdin_over_16kib_before_admission_and_accepts_exact_utf8_boundary() {
+    let server = TestServer::start(Mode::Diagnostics).await;
+    let request = |stdin: &str| {
+        serde_json::to_vec(&json!({
+            "contractVersion": "0.2",
+            "clientRevision": 7,
+            "source": "",
+            "stdin": stdin,
+        }))
+        .unwrap()
+    };
+    let oversized = request(&format!("{}a", "á".repeat(limits::STDIN_BYTES / 2)));
+    let (status, _, result) = exchange(server.addr, "POST", "/api/v1/analyze", &oversized).await;
+    assert_eq!(status, 413);
+    assert_eq!(result["error"]["code"], "input_too_large");
+    assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 0);
+
+    let boundary = request(&"á".repeat(limits::STDIN_BYTES / 2));
+    let (status, _, _) = exchange(server.addr, "POST", "/api/v1/analyze", &boundary).await;
+    assert_eq!(status, 200);
+    assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 1);
+    server.finish().await;
+}
+
+#[tokio::test]
 async fn http_disconnect_cancels_the_active_unix_job() {
     let server = TestServer::start(Mode::AwaitDisconnect).await;
     let stream = send_request(

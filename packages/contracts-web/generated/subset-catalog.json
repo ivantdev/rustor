@@ -1,5 +1,5 @@
 {
-  "contractVersion": "0.1",
+  "contractVersion": "0.2",
   "grammarRevision": "rustor-language-web 0.1.0 (ANTLR 4.13.2, grammars-v4 3905400, Rustor 45fa786)",
   "entries": [
     {

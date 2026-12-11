@@ -27,11 +27,10 @@ async (page) => {
   assert(await page.locator('.cm-execution-gutter').innerText() === '3', 'gutter marks the executed line');
   const syntax = await page.locator('.cm-content').evaluate(el => Array.from(el.querySelectorAll('span')).map(s => ({ text: s.textContent, color: getComputedStyle(s).color })));
   assert(syntax.some(s => s.text === 'String' && s.color === 'rgb(94, 234, 212)') && syntax.some(s => s.text === '"hola"' && s.color === 'rgb(196, 181, 253)'), 'Rust type/string syntax colors match reference');
-  assert(await page.locator('.cm-scroller').evaluate(el => el.scrollWidth <= el.clientWidth), 'long source lines wrap within the editor');
-  await page.getByRole('button', { name: 'Fuente de la traza', exact: true }).click();
+  assert(await page.locator('.cm-scroller').evaluate(el => getComputedStyle(el).overflowX === 'auto'), 'code editor has native horizontal scrolling');
   const source = page.getByRole('textbox', { name: 'Código Rust' });
   await source.focus();
-  assert(await source.getAttribute('tabindex') === '0' && await source.getAttribute('aria-readonly') === 'true', 'readonly source remains keyboard accessible');
+  assert(await source.getAttribute('tabindex') === '0' && await source.getAttribute('aria-readonly') === 'false', 'single source stays editable and keyboard accessible');
   const properties = inspector.getByRole('tab', { name: 'Propiedades', exact: true });
   await properties.focus();
   await page.keyboard.press('ArrowRight');

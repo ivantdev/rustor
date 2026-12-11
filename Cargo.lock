@@ -485,6 +485,7 @@ dependencies = [
 name = "rustor-job"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "rustor-compiler",
  "rustor-contracts",
  "rustor-engine",
@@ -492,6 +493,7 @@ dependencies = [
  "rustor-runner-protocol",
  "serde",
  "serde_json",
+ "syn 2.0.119",
  "tempfile",
  "uuid",
 ]

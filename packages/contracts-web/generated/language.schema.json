@@ -957,7 +957,7 @@
       "type": "string"
     }
   },
-  "$id": "https://rustor.local/contracts/0.1/language.schema.json",
+  "$id": "https://rustor.local/contracts/0.2/language.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Salida completa de un adaptador: análisis del programa o agotamiento de un presupuesto.",
   "oneOf": [

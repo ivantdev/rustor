@@ -62,7 +62,7 @@ Una línea puede contener varios pasos y un paso puede cubrir varias líneas. El
 
 El estado del reproductor separa `trace`, `cursor`, `viewport` y `selection`. La operación de retroceso es seleccionar `snapshots[cursor - 1]`. No se muta la traza al mover nodos o cambiar el zoom.
 
-Al editar el código, la traza anterior permanece vinculada a una copia de la fuente analizada y se marca como anterior. Se puede seguir inspeccionando esa copia. Sus posiciones nunca resaltan el borrador nuevo como si correspondieran a él. Al aceptar una traza nueva, se cambia fuente analizada y cursor de manera atómica.
+Al editar el código, la traza anterior permanece vinculada a una copia interna de la fuente analizada. El único editor sigue mostrando el texto nuevo; el diagrama y la reproducción anterior se suspenden hasta aceptar un análisis válido o restaurar explícitamente el código anterior en ese mismo editor. Sus posiciones nunca resaltan el borrador nuevo como si correspondieran a él. Al aceptar una traza nueva, se cambian fuente analizada y cursor de manera atómica y se muestra el primer estado con valores o salida, conservando el paso inicial para navegar.
 
 Cada trabajo local/remoto incluye `clientRevision`; se ignoran respuestas de una revisión anterior cuando ya existe una solicitud más reciente. Cancelar una petición con AbortController no basta para parar el servidor: este debe propagar la cancelación al runner y confirmar la eliminación del contenedor de análisis completo. Un timeout de HTTP o un Future cancelado no demuestra que haya terminado el cálculo.
 

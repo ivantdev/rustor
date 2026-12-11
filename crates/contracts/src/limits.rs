@@ -10,6 +10,7 @@ pub const MAX_NESTING_DEPTH: u32 = 32;
 
 pub const HTTP_BODY_BYTES: usize = 64 * 1024;
 pub const SOURCE_BYTES: usize = MAX_SOURCE_BYTES as usize;
+pub const STDIN_BYTES: usize = 16 * 1024;
 pub const SNAPSHOTS: usize = 500;
 pub const DIDACTIC_STDOUT_BYTES: usize = 64 * 1024;
 pub const COMPILER_OUTPUT_BYTES: usize = 256 * 1024;

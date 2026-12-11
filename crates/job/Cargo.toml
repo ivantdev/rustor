@@ -13,6 +13,8 @@ rustor-runner-protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
+syn = { workspace = true, features = ["visit"] }
+proc-macro2.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
