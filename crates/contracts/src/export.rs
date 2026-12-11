@@ -94,7 +94,7 @@ fn backend_schema() -> Value {
 fn normalize_integer_formats(schema: &mut Value) {
     match schema {
         Value::Object(fields) => {
-            if let Some(format @ ("int32" | "uint32" | "uint64")) =
+            if let Some(format @ ("int32" | "uint32" | "uint64" | "uint")) =
                 fields.get("format").and_then(Value::as_str)
             {
                 if format == "uint32" {
@@ -135,6 +135,7 @@ pub fn generated_files() -> Result<Vec<GeneratedFile>, serde_json::Error> {
             name: "backend-limits.json",
             contents: pretty(&json!({
                 "sourceBytes": limits::SOURCE_BYTES,
+                "stdinBytes": limits::STDIN_BYTES,
                 "astNodes": limits::MAX_AST_NODES,
                 "astDepth": limits::MAX_NESTING_DEPTH,
                 "snapshots": limits::SNAPSHOTS,

@@ -9,7 +9,7 @@ output/playwright/
 .env.local
 .pnpm-store/
 infra/artifacts/
-/target/
+target/
 /packages/language-web/tools/
 /packages/*/dist/
 /packages/*/coverage/

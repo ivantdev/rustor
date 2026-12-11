@@ -4,6 +4,7 @@ export const limits: Readonly<{
   "astNodes": 2000,
   "snapshots": 500,
   "sourceBytes": 16384,
+  "stdinBytes": 16384,
   "stdoutBytes": 65536,
   "traceBytes": 8388608
 }>;

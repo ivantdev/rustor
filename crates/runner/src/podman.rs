@@ -87,7 +87,7 @@ impl Podman {
             format!("--name={PREFIX}{id}"),
             format!("--label={LABEL_EXPIRY}={expires}"),
             format!("--user={WORKER_UID}:{WORKER_GID}"),
-            format!("--tmpfs=/work:rw,nodev,nosuid,noexec,size={},uid={WORKER_UID},gid={WORKER_GID},mode=0700", limits::JOB_TMP_BYTES),
+            format!("--mount=type=tmpfs,destination=/work,rw,nodev,nosuid,noexec,tmpfs-size={},tmpfs-mode=0700,U=true", limits::JOB_TMP_BYTES),
             format!("--cpus={}", limits::JOB_CPUS),
             format!("--memory={}", limits::JOB_MEMORY_BYTES),
             format!("--memory-swap={}", limits::JOB_MEMORY_BYTES + SWAP_BYTES),
@@ -225,8 +225,14 @@ impl Podman {
 
 impl Runtime for Podman {
     async fn available(&self) -> bool {
+        // Running workers verify their actual controls before reading source.
+        // Global Podman info/image queries compete with create/start's storage
+        // locks and are not a reliable liveness probe while work is in flight.
+        if !self.active.lock().unwrap().is_empty() {
+            return true;
+        }
         let _check = self.availability.lock().await;
-        let deadline = Instant::now() + limits::QUEUE_WAIT;
+        let deadline = Instant::now() + limits::CLEANUP_TIME;
         let cancel = CancellationToken::new();
         let image = async {
             let output = process::run(
@@ -243,7 +249,15 @@ impl Runtime for Podman {
             }
             Ok(())
         };
-        tokio::try_join!(host_controls(deadline, &cancel), image).is_ok()
+        let result = tokio::try_join!(host_controls(deadline, &cancel), image);
+        if let Err(error) = &result {
+            let reason = match error {
+                RuntimeError::Job(failure) => format!("{failure:?}"),
+                RuntimeError::UnconfirmedCleanup => "UnconfirmedCleanup".into(),
+            };
+            eprintln!("component=runner phase=availability result=unavailable reason={reason}");
+        }
+        result.is_ok()
     }
 
     async fn verify(&self) -> Result<Versions, RuntimeError> {
@@ -477,14 +491,25 @@ mod tests {
         }
         assert!(args.contains(&format!("--name={PREFIX}{id}")));
         assert!(args.contains(
-            &"--tmpfs=/work:rw,nodev,nosuid,noexec,size=67108864,uid=10001,gid=10001,mode=0700"
+            &"--mount=type=tmpfs,destination=/work,rw,nodev,nosuid,noexec,tmpfs-size=67108864,tmpfs-mode=0700,U=true"
                 .into()
         ));
-        assert!(!args.iter().any(
-            |arg| ["--mount", "--volume", "--privileged", "--pod", "=host"]
-                .iter()
-                .any(|forbidden| arg.contains(forbidden))
-        ));
+        assert!(!args.iter().any(|arg| [
+            "--volume",
+            "--privileged",
+            "--pod",
+            "=host",
+            "type=bind",
+            "source="
+        ]
+        .iter()
+        .any(|forbidden| arg.contains(forbidden))));
+        assert_eq!(
+            args.iter()
+                .filter(|arg| arg.starts_with("--mount="))
+                .count(),
+            1
+        );
         assert_eq!(args[args.len() - 2..], [image, "analyze".into()]);
         let probe = runtime.create_args(id, 7, true);
         assert_eq!(probe.last().unwrap(), "probe");

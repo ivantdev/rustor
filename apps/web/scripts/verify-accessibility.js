@@ -16,8 +16,8 @@ async (page) => {
   };
   await page.setViewportSize({ width: 1440, height: 1024 });
   await inspect('desktop-memory');
-  await page.getByRole('button', { name: 'Fuente de la traza', exact: true }).click();
-  await inspect('readonly-source');
+  await page.getByRole('textbox', { name: 'Código Rust' }).focus();
+  await inspect('single-editable-source');
   await page.getByRole('tab', { name: 'Relaciones', exact: true }).click();
   await inspect('inspector-relations');
   await page.getByRole('tab', { name: 'Historial', exact: true }).click();
@@ -39,5 +39,9 @@ async (page) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await inspect('small-mobile-memory');
   await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.getByRole('textbox', { name: 'Código Rust' }).fill('fn main() { let changed = 9; }');
+  await inspect('changed-code-with-suspended-replay');
+  await page.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
+  await inspect('restored-code');
   return reports;
 }

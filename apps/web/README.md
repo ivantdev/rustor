@@ -17,7 +17,7 @@ Abrir `http://127.0.0.1:5173`. `pnpm check`, `pnpm test` y `pnpm build` verifica
 
 Los imports de otras carpetas de `src/` usan `@/`; solo se permiten relativos de archivos hermanos (`./Archivo`). Oxlint rechaza también imports dinámicos y reexports que incumplan esa regla. Oxfmt agrupa built-ins, dependencias externas, módulos `@/`, hermanos y estilos; Oxlint ordena miembros. Los imports CSS con efectos secundarios mantienen su orden de cascada. Alias configurado en TypeScript, Vite y Vitest. Las reglas para agentes están en [AGENTS.md](AGENTS.md).
 
-La web arranca con una **demo manual**. ANTLR valida sintaxis y soporte del borrador en un Worker del navegador. «Analizar» envía fuente, revisión y versión del contrato a la API Rust en `/api/v1/analyze`. El proxy de Vite apunta a `127.0.0.1:8080`. Para usar el backend, iniciar el runner y la API con el mismo `RUSTOR_RUNNER_SOCKET` y configurar `RUSTOR_API_ADDR=127.0.0.1:8080`. [Ejecución del backend](../../docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
+La web arranca con una **demo manual**. ANTLR valida sintaxis y soporte del borrador en un Worker del navegador. «Analizar» envía fuente, stdin preparado, revisión y versión del contrato a la API Rust en `/api/v1/analyze`. El proxy de Vite apunta a `127.0.0.1:8080`. Para usar el backend, iniciar el runner y la API con el mismo `RUSTOR_RUNNER_SOCKET` y configurar `RUSTOR_API_ADDR=127.0.0.1:8080`. [Ejecución del backend](../../docs/arquitectura/operacion-backend.md#ejecución-local-y-ensamblaje).
 
 ## Organización
 
@@ -41,15 +41,20 @@ Los estilos de componentes usan CSS Modules. Las variables de diseño viven en `
 
 ## Lectura de memoria
 
-Stack y Heap son regiones separadas. Un `String` muestra su descriptor (`ptr`, `len`, `cap`) y sus bytes aparte; `len` cuenta UTF-8 y `cap` aparece como **no registrada**. Las ubicaciones son simbólicas, sin asumir ABI ni tamaño de puntero. Move invalida el nombre anterior, sin borrar el código ni copiar los bytes del heap. La escena muestra seis bytes iniciales por asignación y cuántos faltan; el contenido completo está en el inspector y la tabla. El inspector explica el estado y ofrece Propiedades, Relaciones e Historial navegable. Consola contiene solo stdout; Diagnósticos y Eventos tienen pestañas propias. La vista textual deriva del mismo snapshot.
+Stack y Heap son regiones separadas. Un `String` muestra su descriptor (`ptr`, `len`, `cap`) y sus bytes aparte; `len` cuenta UTF-8 y `cap` aparece como **no registrada**. Las ubicaciones son simbólicas, sin asumir ABI ni tamaño de puntero. Move invalida el nombre anterior, sin borrar el código ni copiar los bytes del heap. La escena muestra seis bytes iniciales por asignación y cuántos faltan; el contenido completo está en el inspector y la tabla. El inspector explica el estado y ofrece Propiedades, Relaciones e Historial navegable. En trazas MIR se muestran stdin consumido y stderr capturado junto con stdout; Diagnósticos y Eventos tienen pestañas propias. La vista textual deriva del mismo snapshot.
+
+
+Las trazas MIR muestran frames por llamada, campos/variantes, heap y punteros reales del intérprete. Los IDs son simbólicos y no representan direcciones del host. El inspector permite seguir referencias e historial de valores; una tabla ofrece la misma información sin depender del diagrama. No se infieren permisos NLL generales de esos punteros. `Entrada estándar (stdin)` es un campo de datos separado del único editor de código: admite hasta 16 KiB UTF-8, conserva CRLF pegado y devuelve EOF al agotarse.
 
 ## Contratos, análisis y reproducción
 
-- `@rustor/contracts-web` proporciona los tipos, límites y validadores compartidos. Importación y análisis HTTP comprueban fuente, revisión, hash e invariantes antes de publicar la traza 0.1.
+- `@rustor/contracts-web` proporciona los tipos, límites y validadores compartidos. Importación y análisis HTTP comprueban fuente, revisión, hash e invariantes antes de publicar la traza 0.2; conserva importación de 0.1 con entrada vacía.
 - `@rustor/language-web` analiza las revisiones del borrador. El editor muestra diagnósticos y rangos UTF-16 de la revisión vigente. «Validación local (ANTLR)» permite consultar el AST normalizado cuando el análisis es válido.
-- La API comprueba compilación con `rustc` y el motor didáctico produce la traza. La verificación del ciclo de vida del contenedor y el aislamiento quedan pendientes en C4. [Preparación de contenedores](../../infra/containers/README.md).
+- La API comprueba compilación con `rustc`; el núcleo usa el motor didáctico y los programas ampliados/stdin usan MIR en el job aislado. La verificación del ciclo de vida del contenedor y el aislamiento quedan pendientes en C4. [Preparación de contenedores](../../infra/containers/README.md).
 
-Editar mantiene una copia de fuente asociada a la traza anterior. Cada edición invalida solicitudes pendientes; un resultado superado no reemplaza la traza. Navegar solo cambia el cursor; selección y cámara no modifican snapshots congelados. La importación valida tamaño, schema, hash y coherencia antes de sustituir datos; importar no autentica el origen. La exportación conserva la fuente exacta y toda la traza. No hay persistencia automática ni envío al servidor durante replay.
+Hay un único editor editable, con scroll horizontal para líneas largas. Editar conserva internamente el último análisis, pero retira su diagrama, salida y reproducción para no presentarlos como resultado del código modificado. «Restaurar análisis anterior» recupera su fuente y stdin en el mismo editor y habilita sus pasos. Cada edición invalida solicitudes pendientes; un resultado superado no reemplaza la traza. Un análisis válido carga fuente/snapshots juntos y muestra el primer paso con valores o salida; se puede volver al paso 0. Los errores abren automáticamente Diagnósticos, incluso si el panel estaba plegado, y señalan el código correspondiente.
+
+Navegar solo cambia el cursor; selección y cámara no modifican snapshots congelados. La importación valida tamaño, schema, hash y coherencia antes de sustituir datos; importar no autentica el origen. La exportación conserva la fuente exacta y toda la traza del último análisis válido, incluso mientras se edita otro código. No hay persistencia automática ni envío al servidor durante replay.
 
 ## Revisión de dependencias
 
@@ -63,4 +68,8 @@ El build conserva `@vitejs/plugin-react-swc` y puede reportar la advertencia de 
 
 Los scripts `scripts/verify-browser.js`, `scripts/verify-analysis.js`, `scripts/verify-ui-ux.js` y `scripts/verify-accessibility.js` se ejecutan con Playwright CLI contra `pnpm preview`. Son funciones para `playwright-cli run-code --filename=...`, no un servidor de mocks. El recorrido de análisis utiliza respuestas HTTP controladas y no demuestra integración Rust. Requieren un navegador Chromium instalado y una sesión CLI abierta; el equipo puede usar el wrapper de su agente o una instalación de Playwright CLI. Las capturas van a `output/playwright/` desde el directorio de ejecución y están excluidas de Git.
 
+`scripts/verify-real-analysis.js` usa el stack real de `dev.sh up` en `http://127.0.0.1:8088`, sin interceptar respuestas HTTP. Prueba dos programas distintos, reemplazo exacto de la traza exportada, primer estado con valores, replay sin otra solicitud, errores reales de rustc, editor único y scroll horizontal en escritorio/móvil. No sustituye pruebas de aislamiento por agotamiento.
+
 La [evidencia de C](../../docs/calidad/avance-c.md) detalla comandos, resultados por criterio y dependencias pendientes. Las tareas solo pueden cerrarse con G1 y revisión cruzada A/B; el estado vive en el [tablero](../../docs/specs/tareas.md).
+
+`scripts/verify-extended-analysis.js` recibe los fixtures de `examples/extended-language/` y prueba árbol, punteros/heap, inspector, tabla, replay, stdin, restauración e importación/exportación contra la API real en 8088. El informe S08 registra el recorrido ejecutado.

@@ -4,6 +4,8 @@
   "clientRevision": 1,
   "source": "fn main() {\n    let s1 = String::from(\"hola\");\n    let s2 = s1;\n}\n",
   "sourceSha256": "65b5a514025d04b7ec11893daad4487123cddb8b178f9bcfd2155e0539c3ad10",
+  "stdin": "",
+  "stdinSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "executionKind": "didactic",
   "grammarRevision": "PENDING_IMPORT",
   "backendParserRevision": "PENDING_PARSER_DECISION",

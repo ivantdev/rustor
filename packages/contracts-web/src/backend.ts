@@ -1,6 +1,6 @@
 import { limits } from '../generated/limits.js';
 import type {
-  AnalyzeRequest, AnalyzeResponse, Binding, Diagnostic, Snapshot, Span, Trace,
+  AnalyzeRequest, AnalyzeResponse, Binding, Diagnostic, RuntimePath, RuntimeState, RuntimeValue, Snapshot, Span, Trace,
 } from '../generated/types.js';
 import {
   validateDiagnosticShape, validateRequestShape, validateResponseShape, validateTraceShape,
@@ -14,6 +14,8 @@ export type {
   Allocation, AllocationKind, AllocationState, AnalyzeRequest, AnalyzeResponse, AnalysisStage, ApiError,
   Binding, BindingState, Compiler, CompilerStatus, ContractTypes, ContractVersion, Edition, ErrorCode,
   ErrorResponse, ExecutionKind, Frame, HealthResponse, Loan, LoanState, Scope, Snapshot, Trace, TraceEvent, Value,
+  RuntimeState, RuntimeStack, RuntimeFrame, RuntimeLocal, RuntimeHeap, RuntimeValue,
+  RuntimeArray, RuntimeAllocationKind, RuntimePath, RuntimeSegment, RuntimePathPart,
 } from '../generated/types.js';
 export type { RelatedInformation as RelatedDiagnostic } from './generated/language.js';
 export { limits } from '../generated/limits.js';
@@ -28,6 +30,12 @@ function sourceBytes(source: string): Uint8Array<ArrayBuffer> | null {
   return bytes.length <= limits.sourceBytes && decoder.decode(bytes) === source ? bytes : null;
 }
 
+function stdinBytes(stdin: string): Uint8Array<ArrayBuffer> | null {
+  if (stdin.length > limits.stdinBytes) return null;
+  const bytes = encoder.encode(stdin);
+  return bytes.length <= limits.stdinBytes && decoder.decode(bytes) === stdin ? bytes : null;
+}
+
 function spanWithin(span: Span | null, source: string): boolean {
   return span === null || isValidSpan(source, span);
 }
@@ -36,8 +44,93 @@ function diagnosticWithin(diagnostic: Diagnostic, source: string): boolean {
   return spanWithin(diagnostic.span, source) && diagnostic.related.every(({ span }) => spanWithin(span, source));
 }
 
+function jsonShapeWithinBudget(value: unknown, maximumDepth = 128, maximumNodes = 500_000) {
+  const pending: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
+  const visited = new WeakSet<object>();
+  let count = 0;
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (++count > maximumNodes || current.depth > maximumDepth) return false;
+    if (typeof current.value !== 'object' || current.value === null) continue;
+    if (visited.has(current.value)) return false;
+    visited.add(current.value);
+    const children = Array.isArray(current.value)
+      ? current.value
+      : Object.values(current.value as Record<string, unknown>);
+    for (const child of children) pending.push({ value: child, depth: current.depth + 1 });
+  }
+  return true;
+}
+
+function runtimePathBaseExists(runtime: RuntimeState, path: RuntimePath) {
+  if (path.segment.type === 'Stack') {
+    const {frame:index,local:target}=path.segment.value;
+    const frame = runtime.stack.frames[index];
+    return !!frame && frame.locals.some((local) => (local.id ?? local.name) === target);
+  }
+  return runtime.heap.locations[path.segment.value.index] !== undefined
+    && runtime.heap.ids[path.segment.value.index] !== undefined;
+}
+
+function runtimeValueTreeValid(runtime: RuntimeState, initial: RuntimeValue) {
+  const pending = [initial];
+  let count = 0;
+  while (pending.length) {
+    const value = pending.pop()!;
+    if (++count > 100_000) return false;
+    switch (value.type) {
+      case 'Adt':
+        pending.push(...value.value.fields.map(([, child]) => child));
+        break;
+      case 'Tuple':
+        pending.push(...value.value);
+        break;
+      case 'Array':
+        pending.push(...(value.value.type === 'All' ? value.value.value : value.value.value.flat()));
+        break;
+      case 'Pointer':
+        if (!runtimePathBaseExists(runtime, value.value.path)) return false;
+        break;
+      case 'Bool':
+      case 'Char':
+      case 'Uint':
+      case 'Int':
+      case 'Float':
+      case 'FnPtr':
+      case 'Unallocated':
+        break;
+    }
+  }
+  return true;
+}
+
+function runtimeWithinLimits(runtime: RuntimeState, source: string, stdin: string) {
+  const frames = runtime.stack.frames;
+  if (!Array.isArray(frames) || !Array.isArray(runtime.heap.locations) || !Array.isArray(runtime.heap.ids)
+    || runtime.heap.locations.length !== runtime.heap.ids.length
+    || !Number.isSafeInteger(runtime.stdinOffset) || runtime.stdinOffset < 0
+    || runtime.stdinOffset > encoder.encode(stdin).length
+    || encoder.encode(runtime.stderr).length > limits.stdoutBytes) return false;
+  const frameIds = new Set<string>();
+  for (const frame of frames) {
+    if (!frame.id || frameIds.has(frame.id) || !frame.name || !spanWithin(frame.location, source)) return false;
+    frameIds.add(frame.id);
+    const names = new Set<string>();
+    for (const local of frame.locals) {
+      if (!local.name || names.has(local.id ?? local.name) || !runtimeValueTreeValid(runtime, local.value)) return false;
+      names.add(local.id ?? local.name);
+    }
+  }
+  const heapIds = new Set<string>();
+  for (const id of runtime.heap.ids) {
+    if (!id || heapIds.has(id)) return false;
+    heapIds.add(id);
+  }
+  return runtime.heap.locations.every((value) => runtimeValueTreeValid(runtime, value));
+}
+
 export function isAnalyzeRequest(value: unknown): value is AnalyzeRequest {
-  return validateRequestShape(value) && sourceBytes(value.source) !== null;
+  return validateRequestShape(value) && sourceBytes(value.source) !== null && stdinBytes(value.stdin) !== null;
 }
 
 export function isDiagnostic(value: unknown, source: string): value is Diagnostic {
@@ -145,26 +238,39 @@ class TraceHistory {
 
 /** Checks a decoded JSON trace before playback or export. Requires HTTPS or localhost for Web Crypto. */
 export async function readTrace(value: unknown): Promise<Trace | null> {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const legacy = value as Record<string, unknown>;
+    if (legacy.contractVersion === '0.1' && legacy.stdin === undefined && legacy.stdinSha256 === undefined) {
+      const emptyInput = encoder.encode('');
+      value = { ...legacy, stdin: '', stdinSha256: await digest(emptyInput) };
+    }
+  }
+  if (!jsonShapeWithinBudget(value)) return null;
   if (!validateTraceShape(value)) return null;
   const { source, snapshots } = value;
   const bytes = sourceBytes(source);
+  const inputBytes = stdinBytes(value.stdin);
   if (!bytes || snapshots.length < 2 || snapshots.length > limits.snapshots
     || snapshots[0]?.events[0]?.kind !== 'start' || snapshots.at(-1)?.events.at(-1)?.kind !== 'end'
     || ![value.traceId, value.grammarRevision, value.backendParserRevision, value.modelVersion, value.compiler.version].every(Boolean)
     || !value.diagnostics.every((item) => diagnosticWithin(item, source))
+    || !snapshots.every((step) => !step.runtime || (encoder.encode(step.stdout).length + encoder.encode(step.runtime.stderr).length <= limits.stdoutBytes && runtimeWithinLimits(step.runtime, source, value.stdin)))
     || encoder.encode(JSON.stringify(value)).length > limits.traceBytes) return null;
   const history = new TraceHistory();
   if (!snapshots.every((step, index) => step.index === index && spanWithin(step.span, source)
     && encoder.encode(step.stdout).length <= limits.stdoutBytes && history.validate(step))) return null;
-  return value.sourceSha256 === await digest(bytes) ? value : null;
+  return bytes && inputBytes && value.sourceSha256 === await digest(bytes)
+    && value.stdinSha256 === await digest(inputBytes) ? value : null;
 }
 
 export async function readAnalyzeResponse(value: unknown, request: AnalyzeRequest): Promise<AnalyzeResponse | null> {
-  if (!validateResponseShape(value) || value.clientRevision !== request.clientRevision) return null;
+  if (!jsonShapeWithinBudget(value) || !validateResponseShape(value) || value.clientRevision !== request.clientRevision
+    || value.stdinSha256 !== await digest(stdinBytes(request.stdin)!)) return null;
   const source = request.source;
   if (value.outcome === 'trace') {
     if (value.trace.source !== source || value.trace.clientRevision !== request.clientRevision
-      || value.trace.sourceSha256 !== value.sourceSha256 || !await readTrace(value.trace)) return null;
+      || value.trace.sourceSha256 !== value.sourceSha256 || value.trace.stdin !== request.stdin
+      || !await readTrace(value.trace)) return null;
   } else {
     const bytes = sourceBytes(source);
     if (!bytes || value.sourceSha256 !== await digest(bytes)

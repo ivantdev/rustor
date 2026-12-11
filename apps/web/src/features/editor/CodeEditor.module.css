@@ -1,9 +1,21 @@
 .editor {
-  flex: 1;
-  min-height: 200px;
-  min-width: 0;
-  overflow: auto;
+  flex: 1 1 0;
+  min-block-size: 200px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .editor :global(.cm-editor) {
-  min-height: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+}
+.editor :global(.cm-scroller) {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+@media (max-width: 600px) {
+  .editor {
+    flex-basis: 260px;
+    max-block-size: 420px;
+  }
 }

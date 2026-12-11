@@ -2,6 +2,7 @@ import type { Snapshot } from '@rustor/contracts-web';
 import { type Edge, MarkerType, type Node } from '@xyflow/react';
 
 import { type MemoryField, bindingFields, bindingName, scopeName, utf8Bytes } from './presentation';
+import { type RuntimeRow, createRuntimeScene } from './runtimeScene';
 
 export type MemoryData = {
   title: string;
@@ -9,7 +10,10 @@ export type MemoryData = {
   value: string;
   state: string;
   tone: 'primary' | 'turquoise' | 'lavender' | 'muted';
-  category: 'binding' | 'heap' | 'scope' | 'region';
+  category: 'binding' | 'heap' | 'scope' | 'region' | 'runtime';
+  runtimeRows?: RuntimeRow[];
+  onSelect?: (id: string) => void;
+  selectedId?: string | null;
   fields?: MemoryField[];
   bytes?: number[];
   owner?: string;
@@ -43,6 +47,7 @@ export function createScene(
   step: Snapshot,
   includeInactive = true,
 ): { nodes: MemoryNode[]; edges: Edge[]; height: number } {
+  if (step.runtime) return createRuntimeScene(step.runtime);
   const scopes = step.scopes.filter((s) => includeInactive || s.active);
   const bindings = step.bindings.filter(
     (b) => scopes.some((s) => s.id === b.scopeId) && (includeInactive || b.state === 'live'),

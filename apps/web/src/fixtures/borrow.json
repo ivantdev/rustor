@@ -4,6 +4,8 @@
   "clientRevision": 1,
   "source": "fn main() {\n    let x: i32 = 42;\n    let r = &x;\n    println!(\"{}\", r);\n}\n",
   "sourceSha256": "cb8df115efcf0d8d914da3a96c4d83d41bb9e4fc68919d584f0242be93b425ca",
+  "stdin": "",
+  "stdinSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "executionKind": "didactic",
   "grammarRevision": "PENDING_IMPORT",
   "backendParserRevision": "PENDING_PARSER_DECISION",

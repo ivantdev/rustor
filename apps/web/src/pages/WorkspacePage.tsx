@@ -18,6 +18,7 @@ import { TabList } from '@/components/ui/TabList';
 import { useLanguageAnalysis } from '@/features/analysis/hooks/useLanguageAnalysis';
 import { OutputPanel } from '@/features/analysis/OutputPanel';
 import { CodeEditor } from '@/features/editor/CodeEditor';
+import { StdinEditor } from '@/features/editor/StdinEditor';
 import { Inspector } from '@/features/memory/Inspector';
 import { TextualView } from '@/features/memory/TextualView';
 import { useTraceSession } from '@/features/trace/hooks/useTraceSession';
@@ -36,19 +37,43 @@ const localLimitLabels = {
 
 export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
   const model = useTraceSession(initialTrace);
-  const { session, trace, step, selectedId, stale, notice, busy, currentDiagnostics } = model;
+  const {
+    session,
+    trace,
+    step,
+    selectedId,
+    stale,
+    notice,
+    busy,
+    currentDiagnostics,
+    hasAnalysisErrors,
+  } = model;
   const local = useLanguageAnalysis(session.draft, session.revision);
   const localResult = local.status === 'ready' ? local.result : null;
   const localAnalysis = localResult?.outcome === 'analysis' ? localResult : null;
   const [view, setView] = useState('memory');
-  const [editorMode, setEditorMode] = useState<'draft' | 'trace'>('draft');
+  const [outputTab, setOutputTab] = useState('console');
+  const [outputVersion, setOutputVersion] = useState(0);
   const [example, setExample] = useState('move');
   const [reduceMotion, setReduceMotion] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
-  const shownSource = editorMode === 'trace' ? trace.source : session.draft;
-  const shownSpan = editorMode === 'trace' || !stale ? step.span : null;
-  const activeLine = shownSpan ? shownSource.slice(0, shownSpan.start).split('\n').length : null;
+  const traceVisible = !stale && !hasAnalysisErrors && !busy;
+  const shownSpan = traceVisible ? step.span : null;
+  const activeLine = shownSpan ? session.draft.slice(0, shownSpan.start).split('\n').length : null;
+  const localSyntaxDiagnostics = (localAnalysis?.diagnostics ?? []).filter(
+    (item) => item.origin !== 'subset',
+  );
+  const editorDiagnostics = [...localSyntaxDiagnostics, ...currentDiagnostics.items];
+  const stdinByteCount = new TextEncoder().encode(session.stdinDraft).length;
+
+  async function analyze() {
+    const outcome = await model.analyze();
+    if (outcome) {
+      setOutputTab(outcome === 'diagnostics' ? 'diagnostics' : 'console');
+      setOutputVersion((previous) => previous + 1);
+    }
+  }
 
   return (
     <div className={styles.app} data-motion={reduceMotion ? 'reduce' : 'system'}>
@@ -91,7 +116,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             onChange={(e) => {
               const next = e.target.value;
               setExample(next);
-              setEditorMode('draft');
+              setOutputTab('console');
               void model.load(next === 'move' ? move : borrow, 'demo');
             }}
           >
@@ -158,7 +183,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             <Button
               variant="primary"
               onClick={() => {
-                void model.analyze();
+                void analyze();
               }}
             >
               <Play aria-hidden="true" />
@@ -185,21 +210,31 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
       <div className={styles.provenance}>
         <span className={styles.dot} />
         <strong>
-          {session.provenance === 'demo'
-            ? 'Demo manual'
-            : session.provenance === 'import'
-              ? 'Traza importada'
-              : 'Análisis del backend'}
+          {busy
+            ? 'Analizando código'
+            : hasAnalysisErrors
+              ? 'Errores del programa'
+              : stale
+                ? 'Cambios sin analizar'
+                : session.provenance === 'demo'
+                  ? 'Demo manual'
+                  : session.provenance === 'import'
+                    ? 'Traza importada'
+                    : 'Análisis del backend'}
         </strong>
         <span>
-          {session.provenance === 'demo'
-            ? 'Explora una traza de ejemplo. No se ha compilado ni ejecutado Rust.'
-            : 'Modelo didáctico · ubicaciones simbólicas'}
+          {!traceVisible
+            ? 'La memoria se actualizará con un análisis válido de este código.'
+            : session.provenance === 'demo'
+              ? 'Explora una traza de ejemplo. No se ha compilado ni ejecutado Rust.'
+              : 'Modelo didáctico · ubicaciones simbólicas'}
         </span>
       </div>
       {notice ? (
         <div className={`${styles.notice} ${notice.kind === 'error' ? styles.error : ''}`}>
-          <output>{notice.text}</output>
+          <output aria-live={notice.kind === 'error' ? 'assertive' : 'polite'}>
+            {notice.text}
+          </output>
           <Button variant="icon" aria-label="Cerrar aviso" onClick={model.clearNotice}>
             ×
           </Button>
@@ -214,35 +249,41 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             </h2>
             <span>{activeLine ? `Línea ${activeLine}` : 'Rust'}</span>
           </div>
-          <div className={styles.editorModes}>
-            <Button aria-pressed={editorMode === 'draft'} onClick={() => setEditorMode('draft')}>
-              Borrador
-            </Button>
-            <Button aria-pressed={editorMode === 'trace'} onClick={() => setEditorMode('trace')}>
-              Fuente de la traza
-            </Button>
-          </div>
           <CodeEditor
-            diagnostics={editorMode === 'draft' ? localAnalysis?.diagnostics : undefined}
-            source={shownSource}
-            readOnly={editorMode === 'trace'}
+            diagnostics={editorDiagnostics}
+            source={session.draft}
             span={shownSpan}
             onChange={model.edit}
-            trace={stale && editorMode === 'draft' ? undefined : trace}
+            trace={traceVisible ? trace : undefined}
             step={step}
+          />
+          <StdinEditor
+            value={session.stdinDraft}
+            byteCount={stdinByteCount}
+            onChange={model.editStdin}
           />
           {stale ? (
             <div className={styles.stale}>
-              <strong>Cambios sin analizar</strong>
+              <strong>{hasAnalysisErrors ? 'Análisis con errores' : 'Cambios sin analizar'}</strong>
               <p>
-                Los pasos pertenecen a la fuente anterior. Abre «Fuente de la traza» para ver sus
-                rangos.
+                {hasAnalysisErrors
+                  ? 'Corrige los errores del código y vuelve a analizar.'
+                  : 'Analiza el código y la entrada estándar para actualizar los pasos y la memoria.'}
               </p>
+              <Button onClick={model.restoreSource}>Restaurar análisis anterior</Button>
             </div>
           ) : null}
-          <div className={styles.editorFoot}>
-            <span>{stale ? 'Borrador modificado' : 'Fuente vinculada a la traza'}</span>
-            <code>{trace.snapshots.length} pasos</code>
+          <div className={styles.editorFoot} id="code-status">
+            <span>
+              {busy
+                ? 'Analizando…'
+                : hasAnalysisErrors
+                  ? 'Revisa los diagnósticos'
+                  : stale
+                    ? 'Código o entrada modificados'
+                    : 'Código del análisis actual'}
+            </span>
+            {traceVisible ? <code>{trace.snapshots.length} pasos</code> : null}
           </div>
           <details className={styles.localAnalysis}>
             <summary>Validación local (ANTLR)</summary>
@@ -255,9 +296,9 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
               </p>
             ) : null}
             {localAnalysis ? (
-              localAnalysis.diagnostics.length ? (
+              localSyntaxDiagnostics.length ? (
                 <ul>
-                  {localAnalysis.diagnostics.map(({ code, message, span }, index) => (
+                  {localSyntaxDiagnostics.map(({ code, message, span }, index) => (
                     <li key={index}>
                       {code ? <code>{code} </code> : null}
                       {message}
@@ -271,7 +312,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
                   ))}
                 </ul>
               ) : (
-                <p>Validación de sintaxis y soporte completada para el borrador.</p>
+                <p>Revisión sintáctica local completada para el borrador.</p>
               )
             ) : null}
             {localAnalysis?.ast ? (
@@ -280,7 +321,9 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
                 <pre>{JSON.stringify(localAnalysis.ast, null, 2)}</pre>
               </details>
             ) : null}
-            <p>Pulsa Analizar para solicitar la compilación y la traza al servidor.</p>
+            <p>
+              Pulsa Analizar para comprobar compatibilidad, compilación y ejecución en el servidor.
+            </p>
           </details>
         </section>
         <section
@@ -291,11 +334,30 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
           <h1 id="workspace-title" tabIndex={-1} className="visually-hidden">
             Explora la memoria
           </h1>
-          {view === 'memory' ? (
+          {!traceVisible ? (
+            <div className={styles.pendingMemory} aria-busy={busy}>
+              <FileCode2 size={28} aria-hidden="true" />
+              <h2>
+                {busy
+                  ? 'Analizando el código…'
+                  : hasAnalysisErrors
+                    ? 'Corrige los errores del programa'
+                    : 'Código modificado'}
+              </h2>
+              <p>
+                {busy
+                  ? 'Comprobando el programa y preparando sus pasos.'
+                  : hasAnalysisErrors
+                    ? 'Los diagnósticos están abiertos abajo. Corrige el código y vuelve a analizar.'
+                    : 'Pulsa Analizar para ver la memoria y los pasos de este código.'}
+              </p>
+            </div>
+          ) : view === 'memory' ? (
             <Suspense
               fallback={<div className={styles.loading}>Preparando el espacio de memoria…</div>}
             >
               <MemoryCanvas
+                key={trace.traceId}
                 step={step}
                 selectedId={selectedId}
                 onSelect={model.select}
@@ -306,29 +368,43 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             <TextualView step={step} onSelect={model.select} />
           )}
           <OutputPanel
-            step={step}
+            key={outputVersion}
+            step={traceVisible ? step : null}
             diagnostics={currentDiagnostics}
-            traceSource={trace.source}
             busy={busy}
+            tab={outputTab}
+            onTabChange={setOutputTab}
           />
         </section>
-        <Inspector
-          trace={trace}
-          step={step}
-          selectedId={selectedId}
-          onSelect={model.select}
-          onSeek={model.seek}
-          goBack={model.goBack}
-          goForward={model.goForward}
-          canGoBack={model.canGoBack}
-          canGoForward={model.canGoForward}
-        />
+        {traceVisible ? (
+          <Inspector
+            trace={trace}
+            step={step}
+            selectedId={selectedId}
+            onSelect={model.select}
+            onSeek={model.seek}
+            goBack={model.goBack}
+            goForward={model.goForward}
+            canGoBack={model.canGoBack}
+            canGoForward={model.canGoForward}
+          />
+        ) : (
+          <aside className={styles.pendingInspector} aria-label="Inspector">
+            <h2>Inspector</h2>
+            <p>Las variables del código aparecerán después de un análisis válido.</p>
+          </aside>
+        )}
       </main>
       <Playback
         cursor={session.cursor}
         count={trace.snapshots.length}
         onSeek={model.seek}
-        message={step.events[0]?.message ?? ''}
+        message={
+          traceVisible
+            ? (step.events[0]?.message ?? '')
+            : 'Analiza el código para recorrer sus pasos.'
+        }
+        disabled={!traceVisible}
       />
       <dialog className={styles.help} ref={help} aria-labelledby="help-title">
         <h2 id="help-title">

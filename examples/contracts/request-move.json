@@ -1,5 +1,6 @@
 {
   "contractVersion": "0.1",
   "clientRevision": 1,
-  "source": "fn main() {\n    let s1 = String::from(\"hola\");\n    let s2 = s1;\n}\n"
+  "source": "fn main() {\n    let s1 = String::from(\"hola\");\n    let s2 = s1;\n}\n",
+  "stdin": ""
 }

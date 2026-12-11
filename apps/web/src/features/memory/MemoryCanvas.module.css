@@ -195,6 +195,57 @@
   outline-offset: 3px;
   background: var(--surface-low);
 }
+.runtimeType {
+  color: var(--text-muted);
+  font: 10px/1.5 var(--font-code);
+  overflow-wrap: anywhere;
+  margin-block-end: 6px;
+}
+.runtimeFields {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.runtimeRow {
+  position: relative;
+}
+.runtimeRow + .runtimeRow {
+  border-block-start: 1px solid var(--border);
+}
+.runtimeRow button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 29px;
+  inline-size: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 0;
+  padding: 5px 8px;
+  text-align: start;
+  font: 10px/1.6 var(--font-code);
+  cursor: pointer;
+}
+.runtimeRow button[aria-pressed='true'] {
+  background: var(--primary-container);
+}
+.runtimeRow button span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.runtimeRow code {
+  color: var(--node-color);
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: end;
+}
+.runtimeRow .runtimeMoved {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
 .tools {
   display: flex;
   align-items: center;

@@ -12,7 +12,7 @@ use rustor_contracts::api::{
     AnalyzeRequest, AnalyzeResponse, ApiError, ErrorCode, ErrorResponse, HealthResponse,
 };
 use rustor_contracts::limits;
-use rustor_contracts::source::source_sha256;
+use rustor_contracts::source::{source_sha256, stdin_sha256};
 use rustor_contracts::{ContractError, CONTRACT_VERSION};
 use rustor_runner_protocol::{
     receive, send, unix_millis, Reply, Request, Versions, WorkerResult, CONTROL_BYTES, REPLY_BYTES,
@@ -40,9 +40,7 @@ async fn analyze(State(socket): State<Arc<PathBuf>>, request: HttpRequest) -> Re
     )
     .await;
     let (phase, reply) = match result {
-        Ok(Ok(response @ AnalyzeResponse::Trace { .. })) => {
-            ("trace", Json(response).into_response())
-        }
+        Ok(Ok(response @ AnalyzeResponse::Trace { .. })) => ("trace", public_response(response)),
         Ok(Ok(response @ AnalyzeResponse::Diagnostics { stage, .. })) => {
             let phase = match stage {
                 rustor_contracts::api::AnalysisStage::Syntax => "syntax",
@@ -50,7 +48,7 @@ async fn analyze(State(socket): State<Arc<PathBuf>>, request: HttpRequest) -> Re
                 rustor_contracts::api::AnalysisStage::Compile => "compile",
                 rustor_contracts::api::AnalysisStage::Model => "model",
             };
-            (phase, Json(response).into_response())
+            (phase, public_response(response))
         }
         Ok(Err(code)) => ("error", error(code, &request_id)),
         Err(_) => ("timeout", error(ErrorCode::AnalysisTimeout, &request_id)),
@@ -130,16 +128,18 @@ async fn analyze_request(
     if !result.valid_for(&request) {
         return Err(ErrorCode::InternalError);
     }
-    let contract_version = CONTRACT_VERSION;
+    let contract_version = request.contract_version;
     let request_id = request_id.to_owned();
     let client_revision = request.client_revision;
     let source_sha256 = source_sha256(&request.source);
+    let stdin_sha256 = stdin_sha256(&request.stdin);
     match result {
         WorkerResult::Trace { trace } => Ok(AnalyzeResponse::Trace {
             contract_version,
             request_id,
             client_revision,
             source_sha256,
+            stdin_sha256,
             trace,
         }),
         WorkerResult::Diagnostics { stage, diagnostics } => Ok(AnalyzeResponse::Diagnostics {
@@ -147,11 +147,32 @@ async fn analyze_request(
             request_id,
             client_revision,
             source_sha256,
+            stdin_sha256,
             stage,
             diagnostics,
         }),
         WorkerResult::Failed { failure } => Err(failure.public_code()),
     }
+}
+
+fn public_response(response: AnalyzeResponse) -> Response {
+    let Ok(mut value) = serde_json::to_value(response) else {
+        return error(ErrorCode::InternalError, "serialization");
+    };
+    if value["contractVersion"] == "0.1" {
+        if let Some(object) = value.as_object_mut() {
+            object.remove("stdinSha256");
+        }
+        if let Some(trace) = value
+            .get_mut("trace")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            trace.insert("contractVersion".into(), serde_json::json!("0.1"));
+            trace.remove("stdin");
+            trace.remove("stdinSha256");
+        }
+    }
+    Json(value).into_response()
 }
 
 async fn health(State(socket): State<Arc<PathBuf>>) -> Response {

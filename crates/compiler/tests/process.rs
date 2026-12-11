@@ -8,7 +8,9 @@ use std::io::Write;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use rustor_compiler::process::{run_bounded, ProcessError, ProcessLimits};
+use rustor_compiler::process::{
+    run_bounded, run_bounded_with_stderr_limit, ProcessError, ProcessLimits,
+};
 
 const HELPER_VARIABLE: &str = "RUSTOR_PROCESS_HELPER";
 
@@ -43,6 +45,10 @@ fn helper_process() {
         Ok("echo") => {
             let mut stderr = std::io::stderr().lock();
             stderr.write_all(b"rustor-stderr").unwrap();
+        }
+        Ok("flood-stderr") => {
+            let mut stderr = std::io::stderr().lock();
+            while stderr.write_all(&[b'e'; 1024]).is_ok() {}
         }
         _ => {}
     }
@@ -90,4 +96,14 @@ fn missing_program_is_a_spawn_error() {
     let command = Command::new("rustor-programa-que-no-existe");
     let result = run_bounded(command, limits(Duration::from_secs(5), 1024));
     assert!(matches!(result, Err(ProcessError::Spawn(_))), "{result:?}");
+}
+
+#[test]
+fn compiler_stderr_stops_before_the_larger_trace_protocol_limit() {
+    let result = run_bounded_with_stderr_limit(
+        helper("flood-stderr"),
+        limits(Duration::from_secs(5), 9 * 1024 * 1024),
+        4096,
+    );
+    assert!(matches!(result, Err(ProcessError::OutputLimitExceeded(_))));
 }

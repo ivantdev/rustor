@@ -102,3 +102,25 @@ fn rejects_inverted_and_non_character_utf16_ranges() {
     assert!(!offsets.is_valid_span(Span { start: 2, end: 3 }));
     assert!(offsets.is_valid_span(Span { start: 1, end: 3 }));
 }
+
+#[test]
+fn validates_stdin_by_utf8_bytes_and_keeps_source_and_input_hashes_separate() {
+    let mut request: AnalyzeRequest = serde_json::from_str(REQUEST).unwrap();
+    request.contract_version = rustor_contracts::ContractVersion::V0_2;
+    request.stdin = "á".repeat(8192);
+    request.validate().unwrap();
+    request.stdin.push('a');
+    assert!(request.validate().is_err());
+    assert_eq!(
+        rustor_contracts::source::source_sha256("same"),
+        rustor_contracts::source::stdin_sha256("same")
+    );
+    let mut trace: Trace = serde_json::from_str(TRACE).unwrap();
+    trace.contract_version = rustor_contracts::ContractVersion::V0_2;
+    trace.stdin = "x".repeat(rustor_contracts::limits::STDIN_BYTES + 1);
+    trace.stdin_sha256 = rustor_contracts::source::stdin_sha256(&trace.stdin);
+    assert!(matches!(
+        trace.validate(),
+        Err(rustor_contracts::ContractError::Limit(_))
+    ));
+}

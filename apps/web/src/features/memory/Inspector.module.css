@@ -40,6 +40,8 @@
   border-bottom: 1px solid var(--border);
 }
 .path code {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
   color: var(--primary-soft);
   background: var(--primary-container);
   border-radius: 4px;
@@ -154,6 +156,28 @@
   text-align: left;
   font-size: 11px;
   cursor: pointer;
+}
+.list > div > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding: 7px;
+  text-align: start;
+  color: var(--text);
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font: 11px var(--font-code);
+}
+.list button span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.list h3 {
+  margin: 0 4px 10px;
+  font: 600 12px var(--font-title);
 }
 .list > button[aria-pressed='true'] {
   background: var(--primary-container);

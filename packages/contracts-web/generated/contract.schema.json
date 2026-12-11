@@ -1,5 +1,5 @@
 {
-  "$id": "urn:rustor:contract:0.1",
+  "$id": "urn:rustor:contract:0.2",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
     "Allocation": {
@@ -71,12 +71,17 @@
         },
         "source": {
           "type": "string"
+        },
+        "stdin": {
+          "default": "",
+          "type": "string"
         }
       },
       "required": [
         "contractVersion",
         "clientRevision",
-        "source"
+        "source",
+        "stdin"
       ],
       "type": "object"
     },
@@ -104,6 +109,10 @@
               "pattern": "^[0-9a-f]{64}$",
               "type": "string"
             },
+            "stdinSha256": {
+              "default": "",
+              "type": "string"
+            },
             "trace": {
               "$ref": "#/definitions/Trace"
             }
@@ -114,6 +123,7 @@
             "requestId",
             "clientRevision",
             "sourceSha256",
+            "stdinSha256",
             "trace"
           ],
           "type": "object"
@@ -148,6 +158,10 @@
             },
             "stage": {
               "$ref": "#/definitions/AnalysisStage"
+            },
+            "stdinSha256": {
+              "default": "",
+              "type": "string"
             }
           },
           "required": [
@@ -156,6 +170,7 @@
             "requestId",
             "clientRevision",
             "sourceSha256",
+            "stdinSha256",
             "stage",
             "diagnostics"
           ],
@@ -262,7 +277,8 @@
     },
     "ContractVersion": {
       "enum": [
-        "0.1"
+        "0.1",
+        "0.2"
       ],
       "type": "string"
     },
@@ -490,6 +506,675 @@
       ],
       "type": "object"
     },
+    "RuntimeAllocationKind": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "String",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "len": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "len"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Vec",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "len": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "len"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Box",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuntimeArray": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "All",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/definitions/RuntimeValue"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Only",
+              "type": "string"
+            },
+            "value": {
+              "items": [
+                {
+                  "items": {
+                    "$ref": "#/definitions/RuntimeValue"
+                  },
+                  "type": "array"
+                },
+                {
+                  "$ref": "#/definitions/RuntimeValue"
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuntimeFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "locals": {
+          "items": {
+            "$ref": "#/definitions/RuntimeLocal"
+          },
+          "type": "array"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location",
+        "locals"
+      ],
+      "type": "object"
+    },
+    "RuntimeHeap": {
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/definitions/RuntimeValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "locations",
+        "ids"
+      ],
+      "type": "object"
+    },
+    "RuntimeLocal": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moved_paths": {
+          "items": {
+            "items": {
+              "$ref": "#/definitions/RuntimePathPart"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/definitions/RuntimeValue"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "moved_paths"
+      ],
+      "type": "object"
+    },
+    "RuntimePath": {
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "items": {
+            "$ref": "#/definitions/RuntimePathPart"
+          },
+          "type": "array"
+        },
+        "segment": {
+          "$ref": "#/definitions/RuntimeSegment"
+        }
+      },
+      "required": [
+        "segment",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "RuntimePathPart": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Field",
+              "type": "string"
+            },
+            "value": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Index",
+              "type": "string"
+            },
+            "value": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Subslice",
+              "type": "string"
+            },
+            "value": {
+              "items": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuntimeSegment": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Stack",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "local": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "frame",
+                "local"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Heap",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "index"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuntimeStack": {
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "items": {
+            "$ref": "#/definitions/RuntimeFrame"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "frames"
+      ],
+      "type": "object"
+    },
+    "RuntimeState": {
+      "additionalProperties": false,
+      "description": "Memory observed while interpreting compiler MIR. Dynamic pointers are not NLL loan regions.",
+      "properties": {
+        "heap": {
+          "$ref": "#/definitions/RuntimeHeap"
+        },
+        "stack": {
+          "$ref": "#/definitions/RuntimeStack"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "stdinOffset": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stack",
+        "heap",
+        "stdinOffset",
+        "stderr"
+      ],
+      "type": "object"
+    },
+    "RuntimeValue": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Bool",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Char",
+              "type": "string"
+            },
+            "value": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Uint",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Int",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Float",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "FnPtr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Tuple",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/definitions/RuntimeValue"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Array",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/definitions/RuntimeArray"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Adt",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "alloc_kind": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/RuntimeAllocationKind"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fields": {
+                  "items": {
+                    "items": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/RuntimeValue"
+                      }
+                    ],
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "variant",
+                "fields",
+                "alloc_kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Pointer",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "$ref": "#/definitions/RuntimePath"
+                },
+                "range": {
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "range"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Unallocated",
+              "type": "string"
+            },
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "alloc_id": {
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "alloc_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Scope": {
       "additionalProperties": false,
       "properties": {
@@ -562,6 +1247,16 @@
             "$ref": "#/definitions/Loan"
           },
           "type": "array"
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RuntimeState"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "scopes": {
           "items": {
@@ -662,6 +1357,15 @@
           "pattern": "^[0-9a-f]{64}$",
           "type": "string"
         },
+        "stdin": {
+          "default": "",
+          "type": "string"
+        },
+        "stdinSha256": {
+          "default": "",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
         "traceId": {
           "type": "string"
         }
@@ -672,6 +1376,8 @@
         "clientRevision",
         "source",
         "sourceSha256",
+        "stdin",
+        "stdinSha256",
         "executionKind",
         "grammarRevision",
         "backendParserRevision",

@@ -4,6 +4,7 @@ export type Session = {
   trace: Trace | null;
   cursor: number;
   draft: string;
+  stdinDraft: string;
   revision: number;
   provenance: 'demo' | 'import' | 'backend';
   selectedId: string | null;
@@ -11,12 +12,14 @@ export type Session = {
 export type Action =
   | { type: 'seek'; index: number }
   | { type: 'edit'; source: string }
+  | { type: 'edit_stdin'; stdin: string }
   | { type: 'select'; id: string | null }
   | { type: 'load'; trace: Trace; provenance: Session['provenance']; revision: number };
 export const initialSession: Session = {
   trace: null,
   cursor: 0,
   draft: '',
+  stdinDraft: '',
   revision: 0,
   provenance: 'demo',
   selectedId: null,
@@ -36,14 +39,28 @@ export function sessionReducer(state: Session, action: Action): Session {
       };
     case 'edit':
       return { ...state, draft: action.source, revision: state.revision + 1 };
+    case 'edit_stdin':
+      return { ...state, stdinDraft: action.stdin, revision: state.revision + 1 };
     case 'select':
       return { ...state, selectedId: action.id };
     case 'load':
       return {
         trace: action.trace,
         draft: action.trace.source,
+        stdinDraft: action.trace.stdin,
         revision: action.revision,
-        cursor: 0,
+        cursor:
+          action.provenance === 'backend'
+            ? Math.max(
+                0,
+                action.trace.snapshots.findIndex(
+                  (step) =>
+                    step.bindings.some((binding) => binding.state === 'live') ||
+                    step.runtime?.stack.frames.some((frame) => frame.locals.length > 0) ||
+                    step.stdout.length > 0,
+                ),
+              )
+            : 0,
         selectedId: null,
         provenance: action.provenance,
       };

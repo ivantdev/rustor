@@ -25,6 +25,7 @@ Las instrucciones del usuario prevalecen. Una spec concreta detalla la arquitect
 | [S05: motor didáctico](005-motor-didactico/spec.md) | B | Eventos y snapshots de memoria y préstamos | B2, B3 |
 | [S06: web y reproducción](006-web-y-reproduccion/spec.md) | C | Editor, diagrama, replay y conexión real | C1, C2, C3 |
 | [S07: integración y entrega](007-integracion-y-entrega/spec.md) | A+B+C | Recorrido real, corpus y entrega académica | I1, I2, E1 |
+| [S08: lenguaje ampliado y capacidades](008-lenguaje-ampliado/spec.md) | Codex para Iván; revisión A+B+C | Tipos/impl y stdin sobre MIR; pruebas reales registradas y revisión humana pendiente | L1, L2, L3, L4 |
 
 Los IDs originales se conservan. `-MOVE` identifica la porción mínima necesaria para I1 al finalizar D2; `-CORE` completa la misma tarea. Un hito MOVE no termina su tarea CORE ni demuestra todo el aislamiento o la semántica. Esta separación evita exigir Copy, clone o el corpus completo para integrar el primer move.
 

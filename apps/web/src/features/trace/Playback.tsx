@@ -8,11 +8,13 @@ export function Playback({
   count,
   onSeek,
   message,
+  disabled = false,
 }: {
   cursor: number;
   count: number;
   onSeek: (index: number) => void;
   message: string;
+  disabled?: boolean;
 }) {
   return (
     <footer className={styles.playback} aria-label="Reproducción de pasos">
@@ -20,7 +22,7 @@ export function Playback({
         <Button
           variant="icon"
           aria-label="Primer paso"
-          disabled={cursor === 0}
+          disabled={disabled || cursor === 0}
           onClick={() => onSeek(0)}
         >
           <SkipBack aria-hidden="true" />
@@ -28,7 +30,7 @@ export function Playback({
         <Button
           variant="icon"
           aria-label="Paso anterior"
-          disabled={cursor === 0}
+          disabled={disabled || cursor === 0}
           onClick={() => onSeek(cursor - 1)}
         >
           <ChevronLeft aria-hidden="true" />
@@ -36,7 +38,7 @@ export function Playback({
         <Button
           variant="primary"
           aria-label="Paso siguiente"
-          disabled={cursor >= count - 1}
+          disabled={disabled || cursor >= count - 1}
           onClick={() => onSeek(cursor + 1)}
         >
           <ChevronRight aria-hidden="true" />
@@ -44,28 +46,26 @@ export function Playback({
         <Button
           variant="icon"
           aria-label="Último paso"
-          disabled={cursor >= count - 1}
+          disabled={disabled || cursor >= count - 1}
           onClick={() => onSeek(count - 1)}
         >
           <SkipForward aria-hidden="true" />
         </Button>
       </div>
       <label className={styles.slider}>
-        Paso{' '}
-        <strong>
-          {cursor} / {count - 1}
-        </strong>
+        Paso <strong>{disabled ? '—' : `${cursor} / ${count - 1}`}</strong>
         <input
           type="range"
           min="0"
           max={count - 1}
           value={cursor}
+          disabled={disabled}
           onChange={(e) => onSeek(Number(e.target.value))}
           aria-label="Índice del paso"
         />
       </label>
       <output className={styles.message}>{message}</output>
-      <span className={styles.local}>Replay local</span>
+      <span className={styles.local}>{disabled ? 'Pendiente de análisis' : 'Replay local'}</span>
     </footer>
   );
 }

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 
+import { runtimeValueDescription } from './runtime';
 import { type MemoryNode, createScene } from './scene';
 
 import styles from './MemoryCanvas.module.css';
@@ -31,6 +32,55 @@ function TechnicalNode({ data, selected }: NodeProps<MemoryNode>) {
       <div className={styles.scope}>
         <strong>{data.title}</strong>
         <small>{data.state}</small>
+      </div>
+    );
+  if (data.category === 'runtime')
+    return (
+      <div className={`${styles.node} ${styles[data.tone]} ${selected ? styles.selected : ''}`}>
+        <div className={styles.nodeHeader}>
+          <strong>{data.title}</strong>
+          <small>{data.state}</small>
+        </div>
+        <div className={styles.runtimeType}>{data.subtitle}</div>
+        <div className={styles.runtimeFields}>
+          {data.runtimeRows?.map((row) => (
+            <div className={styles.runtimeRow} key={row.item.id}>
+              {row.targets.map((id) => (
+                <Handle
+                  key={id}
+                  id={`target:${id}`}
+                  type="target"
+                  position={Position.Left}
+                  isConnectable={false}
+                />
+              ))}
+              <button
+                type="button"
+                aria-pressed={row.targets.includes(data.selectedId ?? '')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  data.onSelect?.(row.item.id);
+                }}
+              >
+                <span style={{ paddingInlineStart: Math.min(row.item.parts.length, 4) * 8 }}>
+                  {row.item.label}
+                </span>
+                <code className={row.item.moved ? styles.runtimeMoved : undefined}>
+                  {row.item.moved ? 'Movido' : runtimeValueDescription(row.item.value)}
+                </code>
+              </button>
+              {row.pointers.map((pointer) => (
+                <Handle
+                  key={pointer.id}
+                  id={`source:${pointer.id}`}
+                  type="source"
+                  position={Position.Right}
+                  isConnectable={false}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   return (
@@ -126,10 +176,11 @@ export default function MemoryCanvas({
     () =>
       scene.nodes.map((n) => ({
         ...n,
+        data: { ...n.data, onSelect, selectedId },
         measured: measurements[n.id],
-        selected: n.id === selectedId,
+        selected: n.id === selectedId || !!selectedId?.startsWith(`${n.id}/`),
       })),
-    [scene, selectedId, measurements],
+    [scene, selectedId, measurements, onSelect],
   );
   const reduced = () =>
     reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
@@ -143,7 +194,11 @@ export default function MemoryCanvas({
           onInit={setFlow}
           onMoveEnd={(_, viewport) => setZoom(viewport.zoom)}
           onNodeClick={(_, node) => {
-            if (node.data.category === 'binding' || node.data.category === 'heap')
+            if (
+              node.data.category === 'binding' ||
+              node.data.category === 'heap' ||
+              node.data.category === 'runtime'
+            )
               onSelect(node.id);
           }}
           onPaneClick={() => onSelect(null)}
@@ -238,11 +293,19 @@ export default function MemoryCanvas({
           </Panel>
         </ReactFlow>
       </div>
-      {step.bindings.length === 0 ? (
+      {step.bindings.length === 0 &&
+      !step.runtime?.stack.frames.some((frame) => frame.locals.length) &&
+      !step.runtime?.heap.locations.length ? (
         <div className={styles.empty}>
-          Todo empieza en main().
+          {step.events.some((event) => event.kind === 'end')
+            ? 'La ejecución terminó.'
+            : 'Todo empieza en main().'}
           <br />
-          <span>Avanza un paso para ver la primera variable en el stack.</span>
+          <span>
+            {step.events.some((event) => event.kind === 'end')
+              ? 'No quedan valores activos. Puedes retroceder para inspeccionarlos.'
+              : 'Avanza un paso para ver la primera variable en el stack.'}
+          </span>
         </div>
       ) : null}
       <div className={styles.legend}>
@@ -250,7 +313,7 @@ export default function MemoryCanvas({
           <i /> Propiedad
         </span>
         <span>
-          <i /> Préstamo
+          <i /> {step.runtime ? 'Puntero observado' : 'Préstamo'}
         </span>
         <span>Ubicaciones simbólicas</span>
       </div>

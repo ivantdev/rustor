@@ -1,6 +1,7 @@
 import type { Snapshot } from '@rustor/contracts-web';
 
 import { bindingFields, bindingName, scopeName, utf8Bytes } from './presentation';
+import { RuntimeTextualView } from './RuntimeTextualView';
 import { stateLabel } from './scene';
 
 import styles from './TextualView.module.css';
@@ -11,6 +12,7 @@ export function TextualView({
   step: Snapshot;
   onSelect: (id: string) => void;
 }) {
+  if (step.runtime) return <RuntimeTextualView step={step} onSelect={onSelect} />;
   return (
     <div className={styles.textual}>
       <div className={styles.intro}>

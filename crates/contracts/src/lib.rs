@@ -28,14 +28,17 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub enum ContractVersion {
     #[serde(rename = "0.1")]
     V0_1,
+    #[serde(rename = "0.2")]
+    V0_2,
 }
 
-pub const CONTRACT_VERSION: ContractVersion = ContractVersion::V0_1;
+pub const CONTRACT_VERSION: ContractVersion = ContractVersion::V0_2;
 
 impl ContractVersion {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::V0_1 => "0.1",
+            Self::V0_2 => "0.2",
         }
     }
 }

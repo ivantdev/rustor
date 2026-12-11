@@ -8,22 +8,24 @@ afterEach(() => vi.unstubAllGlobals());
 const signal = () => new AbortController().signal;
 const body = () => ({
   outcome: 'trace',
-  contractVersion: '0.1',
+  contractVersion: '0.2',
   requestId: 'test',
   clientRevision: 1,
   sourceSha256: move.sourceSha256,
+  stdinSha256: move.stdinSha256,
   trace: move,
 });
 describe('HTTP integration (explicit controlled doubles, not a real backend)', () => {
   it('sends only exact source/revision/contract and validates returned trace', async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json(body()));
     vi.stubGlobal('fetch', fetcher);
-    const result = await analyzeSource(move.source, 1, signal());
+    const result = await analyzeSource(move.source, '', 1, signal());
     expect(result.outcome).toBe('trace');
     expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({
-      contractVersion: '0.1',
+      contractVersion: '0.2',
       clientRevision: 1,
       source: move.source,
+      stdin: '',
     });
   });
   it.each([413, 422, 429, 503, 504])(
@@ -33,7 +35,7 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
         'fetch',
         vi.fn().mockResolvedValue(new Response(null, { status, headers: { 'Retry-After': '2' } })),
       );
-      await expect(analyzeSource(move.source, 1, signal())).rejects.toThrow();
+      await expect(analyzeSource(move.source, '', 1, signal())).rejects.toThrow();
     },
   );
   it('rejects mismatched revision and source hash', async () => {
@@ -42,13 +44,13 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
         'fetch',
         vi.fn().mockResolvedValue(Response.json({ ...body(), ...replacement })),
       );
-      await expect(analyzeSource(move.source, 1, signal())).rejects.toThrow('revisión');
+      await expect(analyzeSource(move.source, '', 1, signal())).rejects.toThrow('revisión');
     }
   });
   it('rejects source above limit before sending HTTP', async () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);
-    await expect(analyzeSource('😀'.repeat(4097), 1, signal())).rejects.toThrow('16 KiB');
+    await expect(analyzeSource('😀'.repeat(4097), '', 1, signal())).rejects.toThrow('16 KiB');
     expect(fetcher).not.toHaveBeenCalled();
   });
   it('accepts the diagnostic envelope and rejects invalid spans', async () => {
@@ -60,7 +62,7 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
       diagnostics: trace.diagnostics,
     };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(diagnostics)));
-    expect((await analyzeSource(move.source, 1, signal())).outcome).toBe('diagnostics');
+    expect((await analyzeSource(move.source, '', 1, signal())).outcome).toBe('diagnostics');
 
     vi.stubGlobal(
       'fetch',
@@ -71,7 +73,7 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
         }),
       ),
     );
-    await expect(analyzeSource(move.source, 1, signal())).rejects.toThrow('contrato');
+    await expect(analyzeSource(move.source, '', 1, signal())).rejects.toThrow('contrato');
   });
   it('propagates cancellation to fetch', async () => {
     const controller = new AbortController();
@@ -88,7 +90,7 @@ describe('HTTP integration (explicit controlled doubles, not a real backend)', (
           }),
       ),
     );
-    const pending = analyzeSource(move.source, 1, controller.signal);
+    const pending = analyzeSource(move.source, '', 1, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });

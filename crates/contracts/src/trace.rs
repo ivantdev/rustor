@@ -43,6 +43,11 @@ pub struct Trace {
     pub source: String,
     #[schemars(regex(pattern = "^[0-9a-f]{64}$"))]
     pub source_sha256: String,
+    #[serde(default)]
+    pub stdin: String,
+    #[schemars(regex(pattern = "^[0-9a-f]{64}$"))]
+    #[serde(default)]
+    pub stdin_sha256: String,
     pub execution_kind: ExecutionKind,
     pub grammar_revision: String,
     pub backend_parser_revision: String,
@@ -65,6 +70,113 @@ pub struct Snapshot {
     pub heap: Vec<Allocation>,
     pub loans: Vec<Loan>,
     pub stdout: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeState>,
+}
+
+/// Memory observed while interpreting compiler MIR. Dynamic pointers are not NLL loan regions.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RuntimeState {
+    pub stack: RuntimeStack,
+    pub heap: RuntimeHeap,
+    pub stdin_offset: usize,
+    pub stderr: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeStack {
+    pub frames: Vec<RuntimeFrame>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeFrame {
+    pub id: String,
+    pub name: String,
+    pub location: Option<Span>,
+    pub locals: Vec<RuntimeLocal>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeLocal {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+    pub value: RuntimeValue,
+    pub moved_paths: Vec<Vec<RuntimePathPart>>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeHeap {
+    pub locations: Vec<RuntimeValue>,
+    pub ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", content = "value", deny_unknown_fields)]
+pub enum RuntimeValue {
+    Bool(bool),
+    Char(usize),
+    Uint(String),
+    Int(String),
+    Float(String),
+    FnPtr,
+    Tuple(Vec<Self>),
+    Array(RuntimeArray),
+    Adt {
+        name: String,
+        variant: Option<String>,
+        fields: Vec<(String, Self)>,
+        alloc_kind: Option<RuntimeAllocationKind>,
+    },
+    Pointer {
+        path: RuntimePath,
+        range: Option<u64>,
+    },
+    Unallocated {
+        alloc_id: Option<usize>,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", content = "value", deny_unknown_fields)]
+pub enum RuntimeArray {
+    All(Vec<RuntimeValue>),
+    Only(Vec<RuntimeValue>, Box<RuntimeValue>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", content = "value", deny_unknown_fields)]
+pub enum RuntimeAllocationKind {
+    String { len: u64 },
+    Vec { len: u64 },
+    Box,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePath {
+    pub segment: RuntimeSegment,
+    pub parts: Vec<RuntimePathPart>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", content = "value", deny_unknown_fields)]
+pub enum RuntimeSegment {
+    Stack { frame: usize, local: String },
+    Heap { index: usize },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", content = "value", deny_unknown_fields)]
+pub enum RuntimePathPart {
+    Field(usize),
+    Index(usize),
+    Subslice(usize, usize),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]

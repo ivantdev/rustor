@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rustor_contracts::api::{AnalysisStage, AnalyzeRequest, ErrorCode};
 use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::limits;
-use rustor_contracts::source::source_sha256;
+use rustor_contracts::source::{source_sha256, stdin_sha256};
 use rustor_contracts::trace::Trace;
 use rustor_contracts::SourceIndex;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -132,6 +132,8 @@ impl WorkerResult {
                 trace.client_revision == request.client_revision
                     && trace.source == request.source
                     && trace.source_sha256 == source_sha256(&request.source)
+                    && trace.stdin == request.stdin
+                    && trace.stdin_sha256 == stdin_sha256(&request.stdin)
                     && trace.validate().is_ok()
                     && trace.diagnostics.iter().all(|item| {
                         item.origin == DiagnosticOrigin::Rustc && item.severity != Severity::Error

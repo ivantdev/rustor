@@ -15,6 +15,10 @@ const MOVE: &str = include_str!("../../../examples/language/t02-move-string-mult
 const BORROWS: &str = include_str!("../../../examples/engine/borrows.rs");
 
 fn run(source: &str) -> WorkerResult {
+    run_with_stdin(source, "")
+}
+
+fn run_with_stdin(source: &str, stdin: &str) -> WorkerResult {
     let sysroot = Command::new("rustc")
         .args(["--print", "sysroot"])
         .output()
@@ -34,12 +38,26 @@ fn run(source: &str) -> WorkerResult {
             contract_version: CONTRACT_VERSION,
             client_revision: 12,
             source: source.into(),
+            stdin: stdin.into(),
         },
         job_id: Uuid::new_v4(),
         deadline_unix_ms: unix_millis() + 15_000,
     });
     assert!(std::fs::read_dir(work.path()).unwrap().next().is_none());
     result
+}
+
+#[test]
+fn does_not_silently_ignore_stdin_before_virtual_reader_is_integrated() {
+    let result = run_with_stdin("fn main() {}", "8\n");
+    let WorkerResult::Diagnostics { stage, diagnostics } = result else {
+        panic!("se esperaba rechazo explícito del modelo 0.1: {result:?}");
+    };
+    assert_eq!(stage, AnalysisStage::Support);
+    assert_eq!(
+        diagnostics[0].code.as_deref(),
+        Some("stdin_not_supported_by_model")
+    );
 }
 
 #[test]

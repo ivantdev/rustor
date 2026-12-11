@@ -58,13 +58,15 @@ El runner construye la receta en `crates/runner/src/podman.rs`. La puesta en mar
 
 El `noexec` de `/work` es compatible con emitir metadata; no con ejecutar un binario allí. El sysroot queda legible y la imagen es inmutable. El perfil debe probarse con el compilador real antes de afirmar que funciona.
 
+El runner expresa el tmpfs como `--mount=type=tmpfs,destination=/work,rw,nodev,nosuid,noexec,tmpfs-size=67108864,tmpfs-mode=0700,U=true`. Podman asigna con `U=true` el propietario del tmpfs al UID/GID configurado para el contenedor (10001:10001); no se cambia el propietario de ningún directorio del host. Esto evita los argumentos `uid`/`gid` que Podman 6.2.1 rechaza en `--tmpfs`.
+
 Se exige Linux con cgroups v2 y delegación efectiva de controladores CPU, memoria y PIDs para el usuario rootless. No basta con que Podman acepte flags: se verifican los límites efectivos y pruebas de agotamiento. Si falta soporte, el runner no admite trabajos y health comunica indisponibilidad; no se reintenta quitando controles.
 
 ## Presupuestos iniciales
 
 | Recurso | Límite inicial |
 | --- | --- |
-| Cuerpo HTTP JSON / fuente | 64 KiB / 16 KiB UTF-8 |
+| Cuerpo HTTP JSON / fuente / stdin | 64 KiB / 16 KiB / 16 KiB UTF-8 |
 | Nodos AST / anidamiento admitido | 2.000 / 32; el parser además está acotado por tiempo y contenedor |
 | Parseo y normalización | 1 s de pared |
 | Compilación rustc | 10 s de pared |
@@ -83,11 +85,23 @@ El límite de CPU controla tasa, no duración; se necesitan ambos. El temporal t
 
 ## Cancelación, fallos y limpieza
 
+### Interpretación MIR (S08)
+
+El worker puede ampliar el núcleo mediante `rustor-mir`, compilado con la toolchain/Miri fijados y ejecutado en el mismo contenedor aislado. Solo emite metadata e interpreta MIR; no genera ni ejecuta el binario nativo del usuario. Stdin es un buffer acotado de la petición, con EOF inmediato al agotarse; stdout/stderr se capturan en buffers y nunca se mezclan con el protocolo JSON. Las lecturas anticipadas de std::io pueden consumir varios caracteres antes de que el programa procese una línea: el cursor de stdin registra bytes leídos del descriptor virtual.
+
+Se mantienen todos los presupuestos anteriores. Además, el evaluador corta a dos millones de instrucciones MIR, 128 frames internos o valores observados de profundidad 64/10.000 nodos. La agrupación se hace por instrucciones de fuente y marcos de llamada, omitiendo estados intermedios internos de std; no se aumenta el máximo de 500 snapshots. Los límites internos también se comprueban cuando no hay nuevos snapshots, por ejemplo en un loop vacío. La ejecución MIR más la compilación comparte un plazo externo de 10 s, dentro del total del job; la evaluación tiene su propio corte de 2 s.
+
+El perfil de arranque realiza una interpretación mínima real para verificar el nuevo ejecutable y su sysroot. El motor del núcleo conserva los eventos didácticos revisados; los snapshots MIR añaden valores/campos/punteros observados y no se anuncian como regiones NLL exportadas. Miri conserva aislamiento de APIs del host y no usa native-lib; la frontera de seguridad sigue siendo Podman. Las fuentes upstream, licencias y adaptaciones están en `tools/mir-runtime/UPSTREAM.md`.
+
 La API propaga cierre de conexión y deadline al runner. El runner conserva el ID real de contenedor desde su creación; ante cancelación o límite termina y elimina todo el contenedor, no solo el proceso cliente `podman` ni el Future HTTP. El timeout de `rustc` termina su proceso y, si la limpieza no queda confirmada, fuerza la eliminación del trabajo completo.
 
 Conservar el resultado de salida/OOM antes de eliminar permite distinguir error de compilación, recursos y fallo de infraestructura. Los streams se drenan o cortan de forma controlada para evitar bloqueos. La liberación del cupo ocurre después de confirmar limpieza, con un presupuesto operativo acotado separado del tiempo de respuesta.
 
 Cada contenedor lleva etiquetas internas y fecha de creación. Al arrancar el runner y periódicamente, se eliminan sus trabajos huérfanos por ID/etiqueta y antigüedad; nunca se usa `podman system prune` sobre recursos ajenos. El watchdog y `--timeout` se complementan si se cae la API o el runner.
+
+Health consulta el último perfil comprobado por mantenimiento, sin lanzar procesos Podman en cada lectura. El barrido se ejecuta cada 30 s. Cuando no hay jobs activos vuelve a comprobar host e imagen con el plazo operativo de 5 s; durante ejecución, la verificación efectiva de cada worker evita competir por los locks globales de Podman. los 2 s de cola no son un presupuesto de diagnóstico de Podman. Cada job comprueba sus controles efectivos antes de aceptar código; una pérdida confirmada o una limpieza no confirmada cierra admisión. Esto evita que consultas de health compitan con los trabajos por locks de almacenamiento y conviertan carga transitoria en 503.
+
+Después del barrido, un perfil previamente verificado se conserva únicamente si las comprobaciones frescas de host e imagen siguen disponibles. No se repite el probe en ese caso: reservar ambos cupos para una comprobación de mantenimiento puede agotar los 2 s de cola de una solicitud sin carga de usuarios. Se ejecuta el probe al arrancar o recuperar disponibilidad. Cada worker real comprueba de nuevo el perfil efectivo antes de leer la fuente; un fallo invalida el perfil del runner y cierra admisión hasta recuperarlo.
 
 ## Protocolo Unix del runner
 
@@ -104,6 +118,10 @@ El runner responde con `kind: health` y `profile` (versiones o nulo), `kind: adm
 El job recibe por stdin una trama con `request`, `jobId` y `deadlineUnixMs`. Su stdout entrega un objeto JSON `trace`, `diagnostics` o `failed`; stderr se drena dentro del mismo presupuesto y se descarta. El supervisor crea y conserva el ID real del contenedor, confirma su eliminación y retiene el cupo si la limpieza sigue pendiente. El barrido siguiente vuelve a verificar esos IDs y restaura admisión cuando el perfil es válido.
 
 ## Ejecución local y ensamblaje
+
+El script local usa un almacén de contenedores exclusivo para los jobs (`infra/artifacts/jobs-storage`, ignorado por Git), con `runroot` en el directorio privado de ejecución. El runner recibe su configuración mediante `CONTAINERS_STORAGE_CONF`; API y web conservan el almacén habitual. Las imágenes ya construidas se consultan como `additionalimagestores` de solo lectura, sin duplicar ni recompilar capas. Así los rangos `userns=auto` de los jobs no dependen de las reservas de contenedores ajenos en la base de metadatos habitual. La receta y los límites permanecen idénticos. No eliminar/prunear las imágenes del almacén compartido mientras el runner esté utilizándolas. Producción mantiene la cuenta dedicada descrita arriba.
+
+El arranque local requiere el gestor systemd del usuario. El runner se inicia mediante `systemd-run --user` como servicio transitorio del checkout, sin instalar ni habilitar una unidad permanente. Su vida no depende de la terminal/proceso que lanzó `dev.sh`. `down` verifica la propiedad de esa unidad y la detiene de forma ordenada; conserva compatibilidad para detener el PID de los arranques previos con nohup. Los logs del servicio van al archivo privado `runner.log`.
 
 Construir la API y el runner con `cargo build --workspace --locked`. Ejecutar las pruebas de [bootstrap](../../README.md#verificación-local-del-backend) con permiso para abrir sockets Unix y TCP en loopback.
 
