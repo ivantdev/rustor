@@ -1,29 +1,80 @@
 import { type Diagnostic, type Trace, limits } from '@rustor/contracts-web';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { analyzeSource } from '@/features/analysis/client';
-import { sessionReducer } from '@/features/trace/reducer';
+import { runtimeHeapId, runtimeLocalId } from '@/features/memory/runtime';
+import { type Session, sessionReducer } from '@/features/trace/reducer';
 import { parseTrace } from '@/features/trace/validation';
+import {
+  boundedNumber,
+  isText,
+  readPreference,
+  saveAnalysis,
+  writePreference,
+} from '@/features/workspace/storage';
 
 type Notice = { text: string; kind: 'info' | 'error' } | null;
 type Diagnostics = { items: Diagnostic[]; source: string; stage: string } | null;
 
-export function useTraceSession(initialTrace: Trace) {
-  const [session, dispatch] = useReducer(sessionReducer, {
-    trace: initialTrace,
-    cursor: 0,
-    draft: initialTrace.source,
-    revision: 1,
-    provenance: 'demo',
-    selectedId: null,
-  });
+export function useTraceSession(
+  initialTrace: Trace,
+  initialProvenance: Session['provenance'] = 'demo',
+) {
+  const [session, dispatch] = useReducer(
+    sessionReducer,
+    { initialTrace, initialProvenance },
+    ({ initialTrace, initialProvenance }): Session => {
+      const cursor = readPreference(
+        'cursor',
+        { traceId: initialTrace.traceId, index: 0 },
+        (value): value is { traceId: string; index: number } =>
+          !!value &&
+          typeof value === 'object' &&
+          'traceId' in value &&
+          value.traceId === initialTrace.traceId &&
+          'index' in value &&
+          boundedNumber(0, initialTrace.snapshots.length - 1)(value.index) &&
+          Number.isInteger(value.index),
+      );
+      return {
+        trace: initialTrace,
+        cursor: cursor.index,
+        draft: readPreference('draft', initialTrace.source, isText),
+        stdinDraft: readPreference('stdin', initialTrace.stdin, isText),
+        revision: 1,
+        provenance: initialProvenance,
+        selectedId: null,
+      };
+    },
+  );
   const [notice, setNotice] = useState<Notice>(null);
+  const [storageFailed, setStorageFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      const draftSaved = writePreference('draft', session.draft);
+      const stdinSaved = writePreference('stdin', session.stdinDraft);
+      if (active && (!draftSaved || !stdinSaved)) setStorageFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.draft, session.stdinDraft]);
+  useEffect(() => {
+    writePreference('cursor', { traceId: session.trace!.traceId, index: session.cursor });
+  }, [session.trace, session.cursor]);
+  useEffect(() => {
+    let active = true;
+    void saveAnalysis(session.trace!, session.provenance).then((saved) => {
+      if (active && !saved) setStorageFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.trace, session.provenance]);
+
   const [busy, setBusy] = useState(false);
   const [diagnostics, setDiagnostics] = useState<Diagnostics>(null);
-  const [selection, setSelection] = useState<{ ids: (string | null)[]; index: number }>({
-    ids: [null],
-    index: 0,
-  });
   const sessionRef = useRef(session);
   useEffect(() => {
     sessionRef.current = session;
@@ -45,11 +96,19 @@ export function useTraceSession(initialTrace: Trace) {
     step.bindings.filter((binding) => binding.state === 'live').at(-1)?.id ??
     step.bindings.at(-1)?.id ??
     step.heap.at(-1)?.id ??
+    (step.runtime?.stack.frames.at(-1)?.locals[0]
+      ? runtimeLocalId(
+          step.runtime.stack.frames.at(-1)!.id,
+          step.runtime.stack.frames.at(-1)!.locals[0]!.id ??
+            step.runtime.stack.frames.at(-1)!.locals[0]!.name,
+        )
+      : null) ??
+    (step.runtime?.heap.ids[0] ? runtimeHeapId(step.runtime.heap.ids[0]) : null) ??
     null;
-  const stale = session.draft !== trace.source;
+  const stale = session.draft !== trace.source || session.stdinDraft !== trace.stdin;
   const currentDiagnostics = diagnostics ?? {
-    items: trace.diagnostics,
-    source: trace.source,
+    items: stale ? [] : trace.diagnostics,
+    source: stale ? session.draft : trace.source,
     stage: session.provenance === 'demo' ? 'fixture manual' : 'traza',
   };
 
@@ -62,13 +121,21 @@ export function useTraceSession(initialTrace: Trace) {
   function edit(source: string) {
     if (request.current)
       setNotice({ text: 'El análisis anterior se canceló porque cambió el código.', kind: 'info' });
+    else setNotice(null);
     invalidate();
     setDiagnostics(null);
     dispatch({ type: 'edit', source });
   }
+  function editStdin(stdin: string) {
+    if (request.current)
+      setNotice({ text: 'El análisis anterior se canceló porque cambió stdin.', kind: 'info' });
+    else setNotice(null);
+    invalidate();
+    setDiagnostics(null);
+    dispatch({ type: 'edit_stdin', stdin });
+  }
   function commitTrace(next: Trace, provenance: 'demo' | 'import' | 'backend', revision: number) {
     dispatch({ type: 'load', trace: next, provenance, revision });
-    setSelection({ ids: [null], index: 0 });
     setDiagnostics(null);
   }
   async function load(input: unknown, provenance: 'demo' | 'import') {
@@ -82,7 +149,7 @@ export function useTraceSession(initialTrace: Trace) {
       setNotice({
         text:
           provenance === 'demo'
-            ? 'Demo manual cargada. No se ha ejecutado ni compilado este programa.'
+            ? 'Ejemplo cargado. No se ha ejecutado ni compilado este programa.'
             : 'Traza importada y validada. Su origen no ha sido autenticado.',
         kind: 'info',
       });
@@ -94,31 +161,32 @@ export function useTraceSession(initialTrace: Trace) {
         });
     }
   }
-  async function analyze() {
+  async function analyze(): Promise<'trace' | 'diagnostics' | undefined> {
     invalidate();
     const current = ticket.current;
-    const { draft, revision } = sessionRef.current;
+    const { draft, stdinDraft, revision } = sessionRef.current;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setNotice(null);
     setDiagnostics(null);
     try {
-      const result = await analyzeSource(draft, revision, controller.signal);
+      const result = await analyzeSource(draft, stdinDraft, revision, controller.signal);
       if (current !== ticket.current || sessionRef.current.revision !== revision) return;
       if (result.outcome === 'trace') {
         commitTrace(result.trace, 'backend', revision);
         setNotice({
-          text: 'Análisis completo. La traza está disponible sin nuevas consultas.',
+          text: `Análisis completo. ${result.trace.snapshots.length} pasos cargados; recórrelos con los controles inferiores.`,
           kind: 'info',
         });
       } else {
         setDiagnostics({ items: result.diagnostics, source: draft, stage: result.stage });
         setNotice({
-          text: 'El análisis devolvió diagnósticos. Se conserva la traza anterior.',
+          text: 'El programa tiene errores. Revisa los diagnósticos del código analizado.',
           kind: 'info',
         });
       }
+      return result.outcome;
     } catch (error) {
       if (current !== ticket.current) return;
       const text =
@@ -148,7 +216,7 @@ export function useTraceSession(initialTrace: Trace) {
   }
   function download() {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(trace, null, 2)], { type: 'application/json' }),
+      new Blob([JSON.stringify(trace)], { type: 'application/json' }),
     );
     const link = document.createElement('a');
     link.href = url;
@@ -159,7 +227,10 @@ export function useTraceSession(initialTrace: Trace) {
   async function importFile(file: File | undefined) {
     if (!file) return;
     if (file.size > limits.traceBytes) {
-      setNotice({ text: 'El archivo supera 8 MiB.', kind: 'error' });
+      setNotice({
+        text: `El archivo supera ${limits.traceBytes / 1024 / 1024} MiB.`,
+        kind: 'error',
+      });
       return;
     }
     invalidate();
@@ -172,22 +243,18 @@ export function useTraceSession(initialTrace: Trace) {
         setNotice({ text: 'No se pudo importar un JSON válido.', kind: 'error' });
     }
   }
-  function select(id: string | null) {
-    // Keep one contextual selection. Clicking it/the background must not add an
-    // invisible history entry; store the resolved identity before following a link.
-    if (id === null || selectedId === id) return;
-    const ids = [...selection.ids.slice(0, selection.index), selectedId, id].slice(-100);
-    setSelection({ ids, index: ids.length - 1 });
-    dispatch({ type: 'select', id });
-  }
-  function navigateSelection(delta: number) {
-    const index = Math.max(0, Math.min(selection.ids.length - 1, selection.index + delta));
-    setSelection({ ...selection, index });
-    dispatch({ type: 'select', id: selection.ids[index] ?? null });
-  }
+  const select = useCallback(
+    (id: string | null) => {
+      if (id === null || selectedId === id) return;
+      dispatch({ type: 'select', id });
+    },
+    [selectedId],
+  );
+  const seek = useCallback((index: number) => dispatch({ type: 'seek', index }), []);
 
   return {
     session,
+    storageFailed,
     trace,
     step,
     selectedId,
@@ -195,18 +262,26 @@ export function useTraceSession(initialTrace: Trace) {
     notice,
     busy,
     currentDiagnostics,
+    hasAnalysisErrors: diagnostics?.items.some((item) => item.severity === 'error') ?? false,
     edit,
+    editStdin,
+    restoreSource: () => {
+      invalidate();
+      setDiagnostics(null);
+      dispatch({
+        type: 'load',
+        trace,
+        provenance: sessionRef.current.provenance,
+        revision: sessionRef.current.revision + 1,
+      });
+    },
     load,
     analyze,
     cancel,
     download,
     importFile,
     select,
-    seek: (index: number) => dispatch({ type: 'seek', index }),
+    seek,
     clearNotice: () => setNotice(null),
-    goBack: () => navigateSelection(-1),
-    goForward: () => navigateSelection(1),
-    canGoBack: selection.index > 0,
-    canGoForward: selection.index < selection.ids.length - 1,
   };
 }

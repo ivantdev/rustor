@@ -6,49 +6,102 @@ import {
   CircleHelp,
   FileCode2,
   Layers3,
-  List,
   Play,
   Square,
+  Timeline,
+  Trash2,
   Waves,
 } from 'lucide-react';
-import { Suspense, lazy, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { OptionsMenu } from '@/components/ui/OptionsMenu';
+import { ResizeHandle } from '@/components/ui/ResizeHandle';
 import { TabList } from '@/components/ui/TabList';
 import { useLanguageAnalysis } from '@/features/analysis/hooks/useLanguageAnalysis';
 import { OutputPanel } from '@/features/analysis/OutputPanel';
-import { CodeEditor } from '@/features/editor/CodeEditor';
-import { Inspector } from '@/features/memory/Inspector';
-import { TextualView } from '@/features/memory/TextualView';
+import { CodeEditor, type CodeEditorHandle } from '@/features/editor/CodeEditor';
+import { LifetimesView } from '@/features/memory/LifetimesView';
 import { useTraceSession } from '@/features/trace/hooks/useTraceSession';
 import { Playback } from '@/features/trace/Playback';
+import type { Session } from '@/features/trace/reducer';
+import { boundedNumber, isBoolean } from '@/features/workspace/storage';
 import borrow from '@/fixtures/borrow.json';
 import move from '@/fixtures/move.json';
+import { useWorkspacePreference } from '@/hooks/useWorkspacePreference';
 
 import styles from './WorkspacePage.module.css';
 
 const MemoryCanvas = lazy(() => import('@/features/memory/MemoryCanvas'));
-const localLimitLabels = {
-  source_bytes: 'tamaño de la fuente en bytes',
-  ast_nodes: 'número de nodos del AST',
-  nesting_depth: 'profundidad del AST',
-};
-
-export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
-  const model = useTraceSession(initialTrace);
-  const { session, trace, step, selectedId, stale, notice, busy, currentDiagnostics } = model;
+export function WorkspacePage({
+  initialTrace,
+  initialProvenance,
+}: {
+  initialTrace: Trace;
+  initialProvenance?: Session['provenance'];
+}) {
+  const model = useTraceSession(initialTrace, initialProvenance);
+  const {
+    session,
+    trace,
+    step,
+    selectedId,
+    stale,
+    notice,
+    busy,
+    currentDiagnostics,
+    hasAnalysisErrors,
+  } = model;
   const local = useLanguageAnalysis(session.draft, session.revision);
   const localResult = local.status === 'ready' ? local.result : null;
   const localAnalysis = localResult?.outcome === 'analysis' ? localResult : null;
-  const [view, setView] = useState('memory');
-  const [editorMode, setEditorMode] = useState<'draft' | 'trace'>('draft');
+  const [editorWidth, setEditorWidth] = useWorkspacePreference(
+    'editor-width',
+    310,
+    boundedNumber(240, 16384),
+  );
+  const workspace = useRef<HTMLDivElement>(null);
+  const [editorMax, setEditorMax] = useState(() =>
+    Math.max(240, Math.floor(window.innerWidth / 2)),
+  );
+  const effectiveEditorWidth = Math.min(editorWidth, editorMax);
+  useEffect(() => {
+    if (!workspace.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setEditorMax(Math.max(240, Math.floor(entry.contentRect.width / 2)));
+    });
+    observer.observe(workspace.current);
+    return () => observer.disconnect();
+  }, []);
+  const [view, setView] = useWorkspacePreference('view', 'memory', (v): v is string =>
+    ['memory', 'lifetimes'].includes(v as string),
+  );
+  const [outputTab, setOutputTab] = useWorkspacePreference(
+    'output-tab',
+    'console',
+    (v): v is string => ['console', 'diagnostics', 'input'].includes(v as string),
+  );
+  const [outputVersion, setOutputVersion] = useState(0);
   const [example, setExample] = useState('move');
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceMotion, setReduceMotion] = useWorkspacePreference('reduce-motion', false, isBoolean);
   const fileInput = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
-  const shownSource = editorMode === 'trace' ? trace.source : session.draft;
-  const shownSpan = editorMode === 'trace' || !stale ? step.span : null;
-  const activeLine = shownSpan ? shownSource.slice(0, shownSpan.start).split('\n').length : null;
+  const traceCurrent = !stale && !hasAnalysisErrors && !busy;
+  const codeEditor = useRef<CodeEditorHandle>(null);
+  const shownSpan = traceCurrent ? step.span : null;
+  const activeLine = shownSpan ? session.draft.slice(0, shownSpan.start).split('\n').length : null;
+  const localSyntaxDiagnostics = (localAnalysis?.diagnostics ?? []).filter(
+    (item) => item.origin !== 'subset',
+  );
+  const editorDiagnostics = [...localSyntaxDiagnostics, ...currentDiagnostics.items];
+
+  async function analyze() {
+    const outcome = await model.analyze();
+    if (outcome) {
+      setOutputTab(outcome === 'diagnostics' ? 'diagnostics' : 'console');
+      setOutputVersion((previous) => previous + 1);
+    }
+  }
 
   return (
     <div className={styles.app} data-motion={reduceMotion ? 'reduce' : 'system'}>
@@ -57,29 +110,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
       </a>
       <header className={styles.header}>
         <a className={styles.brand} href="/" aria-label="Rustor, inicio">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <rect
-              x="2"
-              y="4"
-              width="7"
-              height="16"
-              rx="2"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
-            <rect
-              x="15"
-              y="4"
-              width="7"
-              height="16"
-              rx="2"
-              fill="none"
-              stroke="var(--turquoise)"
-              strokeWidth="1.6"
-            />
-            <path d="M9 12h6" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
+          <img src="/favicon.svg" width="24" height="24" alt="" />
           <span>Rustor</span>
         </a>
         <label className={styles.example}>
@@ -91,7 +122,7 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             onChange={(e) => {
               const next = e.target.value;
               setExample(next);
-              setEditorMode('draft');
+              setOutputTab('console');
               void model.load(next === 'move' ? move : borrow, 'demo');
             }}
           >
@@ -117,11 +148,11 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
                 ),
               },
               {
-                id: 'text',
+                id: 'lifetimes',
                 label: (
                   <>
-                    <List size={14} aria-hidden="true" />
-                    Vista textual
+                    <Timeline size={14} aria-hidden="true" />
+                    Lifetimes
                   </>
                 ),
               },
@@ -129,26 +160,34 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
           />
         </div>
         <div className={styles.actions}>
-          <Button
-            variant="icon"
-            aria-label="Importar traza JSON"
-            onClick={() => fileInput.current?.click()}
-          >
-            <ArrowUpFromLine aria-hidden="true" />
-          </Button>
-          <Button variant="icon" aria-label="Exportar traza JSON" onClick={model.download}>
-            <ArrowDownToLine aria-hidden="true" />
-          </Button>
-          <input
-            type="file"
-            accept="application/json,.json"
-            hidden
-            ref={fileInput}
-            onChange={(e) => {
-              void model.importFile(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
+          <OptionsMenu>
+            <Button aria-label="Importar traza JSON" onClick={() => fileInput.current?.click()}>
+              <ArrowUpFromLine aria-hidden="true" />
+              Importar traza JSON
+            </Button>
+            <Button aria-label="Exportar traza JSON" onClick={model.download}>
+              <ArrowDownToLine aria-hidden="true" />
+              Exportar traza JSON
+            </Button>
+            <input
+              type="file"
+              accept="application/json,.json"
+              hidden
+              ref={fileInput}
+              onChange={(e) => {
+                void model.importFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <Button
+              aria-label="Reducir movimiento"
+              aria-pressed={reduceMotion}
+              onClick={() => setReduceMotion(!reduceMotion)}
+            >
+              <Waves aria-hidden="true" />
+              Reducir movimiento
+            </Button>
+          </OptionsMenu>
           {busy ? (
             <Button onClick={model.cancel}>
               <Square aria-hidden="true" />
@@ -158,21 +197,13 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
             <Button
               variant="primary"
               onClick={() => {
-                void model.analyze();
+                void analyze();
               }}
             >
               <Play aria-hidden="true" />
               Analizar
             </Button>
           )}
-          <Button
-            variant="icon"
-            aria-label="Reducir movimiento"
-            aria-pressed={reduceMotion}
-            onClick={() => setReduceMotion(!reduceMotion)}
-          >
-            <Waves aria-hidden="true" />
-          </Button>
           <Button
             variant="icon"
             aria-label="Ayuda de Rustor"
@@ -182,107 +213,98 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
           </Button>
         </div>
       </header>
-      <div className={styles.provenance}>
-        <span className={styles.dot} />
-        <strong>
-          {session.provenance === 'demo'
-            ? 'Demo manual'
-            : session.provenance === 'import'
-              ? 'Traza importada'
-              : 'Análisis del backend'}
-        </strong>
-        <span>
-          {session.provenance === 'demo'
-            ? 'Explora una traza de ejemplo. No se ha compilado ni ejecutado Rust.'
-            : 'Modelo didáctico · ubicaciones simbólicas'}
-        </span>
-      </div>
       {notice ? (
         <div className={`${styles.notice} ${notice.kind === 'error' ? styles.error : ''}`}>
-          <output>{notice.text}</output>
+          <output aria-live={notice.kind === 'error' ? 'assertive' : 'polite'}>
+            {notice.text}
+          </output>
           <Button variant="icon" aria-label="Cerrar aviso" onClick={model.clearNotice}>
             ×
           </Button>
         </div>
       ) : null}
-      <main className={styles.workspace}>
+      <main
+        className={styles.workspace}
+        ref={workspace}
+        style={{ gridTemplateColumns: `${effectiveEditorWidth}px 6px minmax(0, 1fr)` }}
+      >
         <section className={styles.editorPanel} aria-labelledby="editor-title">
           <div className={styles.panelHeading}>
             <h2 id="editor-title">
               <FileCode2 size={14} aria-hidden="true" />
               src/main.rs
             </h2>
-            <span>{activeLine ? `Línea ${activeLine}` : 'Rust'}</span>
-          </div>
-          <div className={styles.editorModes}>
-            <Button aria-pressed={editorMode === 'draft'} onClick={() => setEditorMode('draft')}>
-              Borrador
-            </Button>
-            <Button aria-pressed={editorMode === 'trace'} onClick={() => setEditorMode('trace')}>
-              Fuente de la traza
-            </Button>
+            <div className={styles.editorActions}>
+              <span>{activeLine ? `Línea ${activeLine}` : 'Rust'}</span>
+              <Button
+                variant="icon"
+                aria-label="Limpiar código"
+                title="Limpiar código (se puede deshacer)"
+                disabled={!session.draft}
+                onClick={() => codeEditor.current?.clear()}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
           <CodeEditor
-            diagnostics={editorMode === 'draft' ? localAnalysis?.diagnostics : undefined}
-            source={shownSource}
-            readOnly={editorMode === 'trace'}
+            ref={codeEditor}
+            diagnostics={editorDiagnostics}
+            source={session.draft}
             span={shownSpan}
             onChange={model.edit}
-            trace={stale && editorMode === 'draft' ? undefined : trace}
+            onSeek={model.seek}
+            trace={traceCurrent ? trace : undefined}
             step={step}
           />
-          {stale ? (
-            <div className={styles.stale}>
-              <strong>Cambios sin analizar</strong>
-              <p>
-                Los pasos pertenecen a la fuente anterior. Abre «Fuente de la traza» para ver sus
-                rangos.
-              </p>
-            </div>
-          ) : null}
-          <div className={styles.editorFoot}>
-            <span>{stale ? 'Borrador modificado' : 'Fuente vinculada a la traza'}</span>
-            <code>{trace.snapshots.length} pasos</code>
+          <div className={styles.editorFoot} id="code-status">
+            <span>
+              {busy
+                ? 'Analizando…'
+                : hasAnalysisErrors
+                  ? 'Revisa los diagnósticos'
+                  : stale
+                    ? 'Cambios sin analizar'
+                    : 'Análisis actualizado'}
+            </span>
+            <code>
+              {trace.snapshots.length} pasos{stale ? ' anteriores' : ''}
+            </code>
+            <span className={styles.editorHint}>Tab: sangría · Esc, Tab: salir</span>
+            {stale || hasAnalysisErrors ? (
+              <Button onClick={model.restoreSource}>Restaurar análisis anterior</Button>
+            ) : null}
           </div>
-          <details className={styles.localAnalysis}>
-            <summary>Validación local (ANTLR)</summary>
-            {local.status === 'pending' ? <p>Revisando el borrador…</p> : null}
-            {local.status === 'unavailable' ? <p>Validación local no disponible.</p> : null}
-            {localResult?.outcome === 'limit_exceeded' ? (
-              <p>
-                El borrador supera el límite local de {localLimitLabels[localResult.limit]} (
-                {localResult.maximum}).
-              </p>
-            ) : null}
-            {localAnalysis ? (
-              localAnalysis.diagnostics.length ? (
-                <ul>
-                  {localAnalysis.diagnostics.map(({ code, message, span }, index) => (
-                    <li key={index}>
-                      {code ? <code>{code} </code> : null}
-                      {message}
-                      {span ? (
-                        <small>
-                          {' '}
-                          · Rango UTF-16 [{span.start}, {span.end})
-                        </small>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Validación de sintaxis y soporte completada para el borrador.</p>
-              )
-            ) : null}
-            {localAnalysis?.ast ? (
-              <details>
-                <summary>AST normalizado</summary>
-                <pre>{JSON.stringify(localAnalysis.ast, null, 2)}</pre>
-              </details>
-            ) : null}
-            <p>Pulsa Analizar para solicitar la compilación y la traza al servidor.</p>
-          </details>
+          <div className={styles.traceStatus}>
+            <span className={styles.dot} />
+            {busy
+              ? 'Analizando'
+              : session.provenance === 'demo'
+                ? 'Ejemplo preparado · sin ejecutar'
+                : session.provenance === 'import'
+                  ? 'Traza importada'
+                  : 'Análisis de Rust'}
+          </div>
+          {model.storageFailed ? (
+            <output className={styles.storageWarning}>
+              El navegador no permite guardar este espacio de trabajo.
+            </output>
+          ) : null}
+          <Playback
+            cursor={session.cursor}
+            count={trace.snapshots.length}
+            onSeek={model.seek}
+            message={step.events[0]?.message ?? ''}
+          />
         </section>
+        <ResizeHandle
+          label="Ancho del editor"
+          orientation="vertical"
+          value={effectiveEditorWidth}
+          min={240}
+          max={editorMax}
+          onChange={setEditorWidth}
+        />
         <section
           className={styles.center}
           role="tabpanel"
@@ -291,76 +313,133 @@ export function WorkspacePage({ initialTrace }: { initialTrace: Trace }) {
           <h1 id="workspace-title" tabIndex={-1} className="visually-hidden">
             Explora la memoria
           </h1>
-          {view === 'memory' ? (
-            <Suspense
-              fallback={<div className={styles.loading}>Preparando el espacio de memoria…</div>}
-            >
-              <MemoryCanvas
-                step={step}
+          {!traceCurrent ? (
+            <output className={styles.previousAnalysis}>
+              <strong>{busy ? 'Analizando…' : 'Resultado anterior'}</strong>
+              <span>
+                {busy
+                  ? 'El canvas se actualizará cuando termine.'
+                  : 'Pulsa Analizar para actualizar el canvas.'}
+              </span>
+            </output>
+          ) : null}
+          <>
+            <div className={styles.sceneView} hidden={view !== 'memory'}>
+              <Suspense
+                fallback={<div className={styles.loading}>Preparando el espacio de memoria…</div>}
+              >
+                <MemoryCanvas
+                  step={step}
+                  selectedId={selectedId}
+                  onSelect={model.select}
+                  reduceMotion={reduceMotion}
+                />
+              </Suspense>
+            </div>
+            {view === 'lifetimes' ? (
+              <LifetimesView
+                reduceMotion={reduceMotion}
+                trace={trace}
+                cursor={session.cursor}
+                onSeek={model.seek}
                 selectedId={selectedId}
                 onSelect={model.select}
-                reduceMotion={reduceMotion}
               />
-            </Suspense>
-          ) : (
-            <TextualView step={step} onSelect={model.select} />
-          )}
+            ) : null}
+          </>
           <OutputPanel
+            revealVersion={outputVersion}
             step={step}
             diagnostics={currentDiagnostics}
-            traceSource={trace.source}
             busy={busy}
+            tab={outputTab}
+            onTabChange={setOutputTab}
+            stdin={session.stdinDraft}
+            onStdinChange={model.editStdin}
           />
         </section>
-        <Inspector
-          trace={trace}
-          step={step}
-          selectedId={selectedId}
-          onSelect={model.select}
-          onSeek={model.seek}
-          goBack={model.goBack}
-          goForward={model.goForward}
-          canGoBack={model.canGoBack}
-          canGoForward={model.canGoForward}
-        />
       </main>
-      <Playback
-        cursor={session.cursor}
-        count={trace.snapshots.length}
-        onSeek={model.seek}
-        message={step.events[0]?.message ?? ''}
-      />
       <dialog className={styles.help} ref={help} aria-labelledby="help-title">
         <h2 id="help-title">
           <Braces size={22} aria-hidden="true" />
           Lee la memoria, paso a paso
         </h2>
-        <ol>
-          <li>Avanza para ejecutar una instrucción del ejemplo.</li>
-          <li>
-            En Stack, mira los valores y descriptores. Un String tiene <code>ptr</code>,{' '}
-            <code>len</code> y <code>cap</code>; su contenido está en Heap.
-          </li>
-          <li>
-            Una flecha sólida indica propiedad. Una discontinua representa un préstamo. Las flechas
-            solo muestran relaciones vigentes.
-          </li>
-          <li>
-            Selecciona una variable: Propiedades explica su valor; Relaciones permite seguir el
-            destino; Historial lleva a sus cambios.
-          </li>
-          <li>
-            La consola muestra solo stdout. Diagnósticos contiene mensajes del análisis y Eventos
-            describe el paso.
-          </li>
-        </ol>
-        <p>
-          Las demos son trazas manuales. Las ubicaciones son simbólicas; capacidad y tamaño de
-          memoria no registrados se muestran con «—».
+        <p className={styles.helpIntro}>
+          Escribe Rust, pulsa Analizar y recorre lo que ocurre con cada valor.
         </p>
-        <p>
-          Tab entra y sale del editor. Las pestañas admiten flechas de teclado. La vista textual
-          ofrece una alternativa al diagrama.
+        <div className={styles.helpViews}>
+          <section>
+            <div className={styles.memoryMock} aria-hidden="true">
+              <span>
+                Stack
+                <br />
+                <code>s → ptr</code>
+              </span>
+              <b>→</b>
+              <span>
+                Heap
+                <br />
+                <code>"hola"</code>
+              </span>
+            </div>
+            <h3>Memoria</h3>
+            <p>
+              Mueve y recoge cada tabla desde su encabezado. Despliega filas para explorar campos y
+              elementos del heap.
+            </p>
+          </section>
+          <section>
+            <div className={styles.lifetimeMock} aria-hidden="true">
+              <span>
+                s1 <i />
+              </span>
+              <span>
+                s2 <i />
+              </span>
+            </div>
+            <h3>Lifetimes</h3>
+            <p>
+              Compara los estados observados de cada binding. Pulsa un paso del timeline para llevar
+              allí el cursor.
+            </p>
+          </section>
+        </div>
+        <ul className={styles.helpTips}>
+          <li>
+            <strong>Editar sin perder el contexto.</strong> El canvas conserva el último análisis
+            hasta que vuelvas a analizar. Código, entrada y distribución se guardan en este
+            navegador.
+          </li>
+          <li>
+            <strong>Leer los enlaces.</strong> Las líneas continuas enlazan bindings y propiedad;
+            las discontinuas muestran referencias. Una referencia puede seguir visible cuando su
+            préstamo ya terminó.
+          </li>
+          <li>
+            <strong>Explorar la ejecución.</strong> Usa los controles de pasos o Ver ejecución en la
+            barra del editor para ir a la línea del cursor. Si se repite, elige una ocurrencia.
+            Consola muestra stdout, Diagnósticos los errores e Input prepara stdin para el siguiente
+            análisis.
+          </li>
+        </ul>
+        <details className={styles.helpShortcuts}>
+          <summary>Controles y atajos</summary>
+          <p>
+            Rueda: desplazamiento vertical · Mayús + rueda: horizontal · Ctrl o ⌘ + rueda: zoom. Los
+            controles Mover permiten colocar tablas con teclado. Mayús + clic o arrastre de
+            selección permite elegir varias tablas y moverlas juntas; Esc limpia la selección.
+          </p>
+          <p>
+            Tab: sangría · Esc y después Tab: salir del editor · Mod-F: buscar · Mod-Alt-F:
+            reemplazar · Mod-Z: deshacer, también después de limpiar el código. Mod es ⌘ en Mac y
+            Ctrl en otros sistemas.
+          </p>
+          <p>Las pestañas admiten flechas de teclado, Inicio y Fin.</p>
+        </details>
+        <p className={styles.helpNote}>
+          Los ejemplos preparados no ejecutan Rust. Las ubicaciones son simbólicas; «—» indica datos
+          no registrados. Lifetimes es una vista didáctica de la traza, no las regiones internas
+          exactas del compilador.
         </p>
         <form method="dialog">
           <Button type="submit" variant="primary">

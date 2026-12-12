@@ -1,32 +1,69 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completeFromList,
+  completionKeymap,
+  snippetCompletion,
+} from '@codemirror/autocomplete';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  isolateHistory,
+} from '@codemirror/commands';
 import { rust } from '@codemirror/lang-rust';
-import { HighlightStyle, bracketMatching, syntaxHighlighting } from '@codemirror/language';
-import { searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, RangeSet, Text } from '@codemirror/state';
+import {
+  HighlightStyle,
+  bracketMatching,
+  indentOnInput,
+  indentUnit,
+  syntaxHighlighting,
+} from '@codemirror/language';
+import {
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+} from '@codemirror/search';
+import { Compartment, EditorState, RangeSet, Text, Transaction } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
   GutterMarker,
+  crosshairCursor,
+  drawSelection,
+  dropCursor,
   gutterLineClass,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  highlightWhitespace,
   keymap,
   lineNumbers,
+  rectangularSelection,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { Diagnostic, Snapshot, Span, Trace } from '@rustor/contracts-web';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { type Ref, memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 import { declarationSpans } from './annotations';
+import { type LineOccurrence, executionLines } from './executionLines';
+import { LineExecutionControl } from './LineExecutionControl';
 
 import styles from './CodeEditor.module.css';
 
+export type CodeEditorHandle = { clear: () => void };
 type Props = {
+  ref?: Ref<CodeEditorHandle>;
   diagnostics?: readonly Diagnostic[];
   trace?: Trace;
   step: Snapshot;
   source: string;
-  readOnly: boolean;
   span: Span | null;
   onChange: (source: string) => void;
+  onSeek: (index: number) => void;
 };
 const rustHighlight = HighlightStyle.define([
   { tag: [tags.keyword, tags.operator], color: '#91B9FF' },
@@ -37,16 +74,56 @@ const rustHighlight = HighlightStyle.define([
 ]);
 const editorTheme = EditorView.theme(
   {
-    '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text)', fontSize: '12px' },
-    '.cm-scroller': { fontFamily: 'var(--font-code)', lineHeight: '1.8' },
+    '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text)', fontSize: '13px' },
+    '.cm-scroller': {
+      fontFamily: 'var(--font-code)',
+      lineHeight: '22px',
+      overflow: 'auto',
+      overscrollBehavior: 'contain',
+    },
     '.cm-content': { padding: '14px 0', caretColor: 'var(--primary)' },
-    '.cm-line': { padding: '2px 12px', borderLeft: '2px solid transparent' },
+    '.cm-line': { padding: '0 14px', borderLeft: '2px solid transparent' },
+    '.cm-highlightSpace': {
+      backgroundImage: 'radial-gradient(circle at center, var(--outline) 1px, transparent 1px)',
+      backgroundSize: '1ch 100%',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'repeat-x',
+    },
+    '.cm-activeLine': { backgroundColor: '#a9b2c008' },
+    '.cm-activeLineGutter': { color: 'var(--text)', backgroundColor: '#a9b2c008' },
+    '.cm-panels': {
+      backgroundColor: 'var(--surface-high)',
+      color: 'var(--text)',
+      borderColor: 'var(--border)',
+    },
+    '.cm-textfield': {
+      backgroundColor: 'var(--surface-lowest)',
+      color: 'var(--text)',
+      border: '1px solid var(--border)',
+      borderRadius: '4px',
+    },
+    '.cm-button': {
+      background: 'var(--surface-highest)',
+      color: 'var(--text)',
+      border: '1px solid var(--border)',
+      borderRadius: '4px',
+    },
+    '.cm-tooltip': {
+      backgroundColor: 'var(--surface-high)',
+      color: 'var(--text)',
+      border: '1px solid var(--border)',
+    },
+    '.cm-tooltip-autocomplete ul li[aria-selected]': {
+      backgroundColor: 'var(--primary-container)',
+      color: 'var(--text)',
+    },
     '.cm-current-step': { backgroundColor: '#1B355C66', borderLeftColor: 'var(--primary)' },
     '.cm-invalid-binding': {
       textDecoration: 'line-through',
       color: 'var(--text-muted)',
       opacity: '.7',
     },
+    '.cm-lineNumbers .cm-gutterElement': { padding: '0 12px 0 6px' },
     '.cm-gutters': {
       backgroundColor: 'transparent',
       color: 'var(--text-muted)',
@@ -67,7 +144,7 @@ const editorTheme = EditorView.theme(
     '.cm-local-diagnostic': {
       textDecoration: 'underline wavy var(--error)',
     },
-    '&.cm-focused': { outline: '2px solid var(--primary)', outlineOffset: '-2px' },
+    '&.cm-focused': { outline: '1px solid var(--primary)', outlineOffset: '-1px' },
   },
   { dark: true },
 );
@@ -76,13 +153,50 @@ class ExecutionGutter extends GutterMarker {
   elementClass = 'cm-execution-gutter';
 }
 const executionGutter = new ExecutionGutter();
+const rustCompletions = completeFromList([
+  ...[
+    'let',
+    'mut',
+    'fn',
+    'pub',
+    'struct',
+    'enum',
+    'impl',
+    'use',
+    'match',
+    'if',
+    'else',
+    'for',
+    'while',
+    'loop',
+    'return',
+    'Self',
+    'String',
+    'Vec',
+    'Option',
+    'Result',
+    'Some',
+    'None',
+    'Ok',
+    'Err',
+    'true',
+    'false',
+  ].map((label) => ({ label, type: /^[A-Z]/.test(label) ? 'type' : 'keyword' })),
+  snippetCompletion('fn ${name}(${args}) {\n    ${}\n}', {
+    label: 'fn',
+    detail: 'función',
+    type: 'keyword',
+  }),
+  snippetCompletion('println!("${}");', { label: 'println!', detail: 'macro', type: 'function' }),
+]);
 
 export const CodeEditor = memo(function CodeEditor({
+  ref,
   diagnostics,
   source,
-  readOnly,
   span,
   onChange,
+  onSeek,
   trace,
   step,
 }: Props) {
@@ -90,10 +204,35 @@ export const CodeEditor = memo(function CodeEditor({
     () => (trace ? declarationSpans(trace) : new Map<string, Span>()),
     [trace],
   );
+  const lineOccurrences = useMemo(
+    () => (trace ? executionLines(trace) : new Map<number, LineOccurrence[]>()),
+    [trace],
+  );
+  const [caretLine, setCaretLine] = useState(1);
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const compartment = useRef(new Compartment());
   const change = useRef(onChange);
+  const syncing = useRef(false);
+  const previousSpan = useRef<Span | null>(null);
+  const initialSource = useRef(source);
+  const caret = useRef<HTMLSpanElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      clear() {
+        const editor = view.current;
+        if (!editor) return;
+        editor.dispatch({
+          changes: { from: 0, to: editor.state.doc.length, insert: '' },
+          selection: { anchor: 0 },
+          annotations: [Transaction.userEvent.of('delete'), isolateHistory.of('full')],
+        });
+        editor.focus();
+      },
+    }),
+    [],
+  );
   useEffect(() => {
     change.current = onChange;
   }, [onChange]);
@@ -102,23 +241,71 @@ export const CodeEditor = memo(function CodeEditor({
     const instance = new EditorView({
       parent: container.current,
       state: EditorState.create({
+        doc: initialSource.current,
         extensions: [
           lineNumbers(),
           history(),
           rust(),
-          EditorView.lineWrapping,
+          indentOnInput(),
+          indentUnit.of('    '),
+          EditorState.tabSize.of(4),
+          EditorState.allowMultipleSelections.of(true),
+          drawSelection(),
+          dropCursor(),
+          rectangularSelection(),
+          crosshairCursor(),
+          highlightActiveLine(),
+          highlightActiveLineGutter(),
+          highlightSpecialChars(),
+          highlightWhitespace(),
+          highlightSelectionMatches(),
+          closeBrackets(),
+          autocompletion({ override: [rustCompletions] }),
+          search({ top: true }),
+          EditorState.phrases.of({
+            Find: 'Buscar',
+            Replace: 'Reemplazar',
+            next: 'siguiente',
+            previous: 'anterior',
+            all: 'todos',
+            replace: 'reemplazar',
+            'replace all': 'reemplazar todos',
+            'match case': 'Mayúsculas',
+            regexp: 'Expresión regular',
+            'by word': 'Palabra completa',
+            close: 'Cerrar',
+          }),
           syntaxHighlighting(rustHighlight),
           bracketMatching(),
-          // Tab moves focus; editor never traps keyboard users.
-          keymap.of(
-            [...defaultKeymap, ...historyKeymap, ...searchKeymap].filter(
-              (k) => k.key !== indentWithTab.key,
-            ),
-          ),
+          // CodeMirror's Escape-then-Tab escape hatch remains available.
+          keymap.of([
+            indentWithTab,
+            {
+              key: 'Mod-Alt-f',
+              run: (editor) => {
+                openSearchPanel(editor);
+                editor.dom
+                  .querySelector<HTMLInputElement>('.cm-search input[name="replace"]')
+                  ?.focus();
+                return true;
+              },
+            },
+            ...closeBracketsKeymap,
+            ...defaultKeymap,
+            ...historyKeymap,
+            ...searchKeymap,
+            ...completionKeymap,
+          ]),
           editorTheme,
           compartment.current.of([]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) change.current(update.state.sliceDoc());
+            if (update.docChanged && !syncing.current) change.current(update.state.sliceDoc());
+            if ((update.selectionSet || update.docChanged) && caret.current) {
+              const head = update.state.selection.main.head;
+              const line = update.state.doc.lineAt(head);
+              setCaretLine(line.number);
+              caret.current.textContent = `Ln ${line.number}, Col ${head - line.from + 1}${update.state.selection.ranges.length > 1 ? ` · ${update.state.selection.ranges.length} cursores` : ''}`;
+            }
           }),
         ],
       }),
@@ -133,7 +320,11 @@ export const CodeEditor = memo(function CodeEditor({
     const instance = view.current;
     if (!instance) return;
     // CodeMirror counts CRLF as one separator; contract spans use original UTF-16.
-    const offset = (n: number) => source.slice(0, n).replace(/\r\n/g, '\n').length;
+    const offset = (n: number) =>
+      Math.min(
+        source.replace(/\r\n/g, '\n').length,
+        source.slice(0, n).replace(/\r\n/g, '\n').length,
+      );
     const marks = [];
     const lineStart = span
       ? offset(source.lastIndexOf('\n', Math.max(0, span.start - 1)) + 1)
@@ -170,12 +361,11 @@ export const CodeEditor = memo(function CodeEditor({
     }
     const decorations = Decoration.set(marks, true);
     const extensions = [
-      EditorState.readOnly.of(readOnly),
-      EditorView.editable.of(!readOnly),
       EditorView.contentAttributes.of({
         'aria-label': 'Código Rust',
         'aria-multiline': 'true',
-        'aria-readonly': String(readOnly),
+        'aria-readonly': 'false',
+        'aria-describedby': 'code-status',
         role: 'textbox',
         tabindex: '0',
         spellcheck: 'false',
@@ -187,22 +377,50 @@ export const CodeEditor = memo(function CodeEditor({
       ),
     ];
     const current = instance.state.sliceDoc();
-    // Suppress programmatic updates in the onChange listener.
-    const previous = change.current;
-    change.current = () => {};
-    instance.dispatch({
-      ...(current !== source
-        ? {
-            changes: {
-              from: 0,
-              to: instance.state.doc.length,
-              insert: Text.of(source.split(/\r\n|\r|\n/)),
-            },
-          }
-        : {}),
-      effects: compartment.current.reconfigure(extensions),
-    });
-    change.current = previous;
-  }, [source, readOnly, span, declarations, step, diagnostics]);
-  return <div className={styles.editor} ref={container} />;
+    const shouldReveal =
+      span &&
+      (span.start !== previousSpan.current?.start || span.end !== previousSpan.current?.end);
+    previousSpan.current = span;
+    // External source loads do not become typing transactions. Local edits
+    // already live in CodeMirror, retaining selection, scroll and undo groups.
+    syncing.current = true;
+    try {
+      instance.dispatch({
+        ...(current !== source
+          ? {
+              changes: {
+                from: 0,
+                to: instance.state.doc.length,
+                insert: Text.of(source.split(/\r\n|\r|\n/)),
+              },
+            }
+          : {}),
+        effects: [
+          compartment.current.reconfigure(extensions),
+          ...(shouldReveal
+            ? [EditorView.scrollIntoView(offset(span.start), { y: 'nearest', x: 'nearest' })]
+            : []),
+        ],
+        annotations: Transaction.addToHistory.of(false),
+      });
+    } finally {
+      syncing.current = false;
+    }
+  }, [source, span, declarations, step, diagnostics]);
+  return (
+    <div className={styles.editor}>
+      <div className={styles.host} ref={container} />
+      <div className={styles.status}>
+        <span ref={caret}>Ln 1, Col 1</span>
+        <LineExecutionControl
+          line={caretLine}
+          occurrences={lineOccurrences.get(caretLine) ?? []}
+          current={step.index}
+          ready={!!trace}
+          onSeek={onSeek}
+        />
+        <span>Espacios: 4 · UTF-8 · Rust</span>
+      </div>
+    </div>
+  );
 });

@@ -1,5 +1,8 @@
 # S07 — Integración, validación y entrega
 
+Actualización autorizada del 11 de diciembre de 2026: el despliegue vigente es el contenedor único de ADR-005 y S04 P01–P06, con supervisor interno y Docker Compose. Las referencias siguientes a Podman/runner del host describen el plan histórico y se sustituyen por la verificación del worker, límites globales y limpieza de procesos/directorios. No se conserva el requisito de un runner externo.
+
+
 Responsables: A+B+C según el reparto. Cada integrante revisa otra área. Tareas: I1, I2, E1. Estado: [tablero](../tareas.md).
 
 ## Resultado y contexto

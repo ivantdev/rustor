@@ -154,12 +154,19 @@ fn overflow_and_budgets_return_errors_instead_of_partial_traces() {
         Err(ModelError::Limit("tamaño de stdout didáctico"))
     );
 
+    let copies = (0..16)
+        .map(|index| format!("let c{index} = big.clone();"))
+        .collect::<String>();
     let source = format!(
-        "fn main() {{ let big = String::from(\"{}\"); let copy = big.clone(); let mut n = 0; {} }}",
-        "a".repeat(15_000),
+        "fn main() {{ let big = String::from(\"{}\"); {} let mut n = 0; {} }}",
+        "a".repeat(14_000),
+        copies,
         "n=0;".repeat(300)
     );
-    assert_eq!(run(&source), Err(ModelError::Limit("tamaño de JSON")));
+    assert!(matches!(
+        run(&source),
+        Err(ModelError::Limit("tamaño de JSON"))
+    ));
 }
 
 fn run(source: &str) -> Result<Trace, ModelError> {
@@ -167,6 +174,7 @@ fn run(source: &str) -> Result<Trace, ModelError> {
         contract_version: CONTRACT_VERSION,
         client_revision: 1,
         source: source.into(),
+        stdin: String::new(),
     };
     let LanguageResult::Analysis(analysis) = parse_source(source) else {
         panic!("el fixture requiere un AST");

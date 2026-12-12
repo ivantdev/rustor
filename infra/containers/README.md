@@ -1,30 +1,57 @@
-# Preparación de infraestructura C4
+# Rustor en un solo contenedor
 
-Estos archivos preparan el empaquetado. El cierre de S04-AC04–AC08 requiere imágenes base revisadas por digest y pruebas de contenedores en Linux rootless con cgroups v2. La configuración de los binarios y del runner está en [operación del backend](../../docs/arquitectura/operacion-backend.md).
+El contenedor incluye la web compilada, API Axum, supervisor interno, worker Rust, rustc y motor MIR con su sysroot. No requiere Podman, systemd, runner en el host, Node, pnpm ni Rust instalados fuera. Docker Desktop en macOS proporciona la VM Linux; no se montan sockets del motor ni carpetas del proyecto.
 
-## Web estática
+## Arranque
 
-`web.Containerfile` construye Vite con pnpm/lockfile y los paquetes compartidos. Caddy sirve los artefactos bajo UID 10001. Los argumentos `NODE_IMAGE` y `CADDY_IMAGE` requieren imágenes revisadas por digest con Node.js >=22.22.0 y npm para el build, y Caddy para servir los archivos.
+Desde la raíz, con Docker Engine y Compose v2 disponibles:
 
 ```sh
-podman build -f infra/containers/web.Containerfile \
-  --build-arg NODE_IMAGE="$RUSTOR_NODE_IMAGE" \
-  --build-arg CADDY_IMAGE="$RUSTOR_CADDY_IMAGE" \
-  -t localhost/rustor-web:review .
+docker compose up --build --detach --wait
 ```
 
-`Caddyfile` sirve fuentes locales, devuelve `/healthz` para la web y envía `/api/*` al upstream `api:8080` (configurable con `RUSTOR_API_UPSTREAM`). El health de web no confirma salud del backend. Vite usa el mismo path con proxy a `127.0.0.1:8080`. HTTPS público corresponde al proxy del host, todavía no desplegado. No se activan logs de acceso con fuente o respuestas.
+Abrir <http://127.0.0.1:8088>. También se puede usar `./infra/containers/dev.sh up`. El arranque espera a que un worker complete un análisis real de prueba, incluido MIR. Si falla, consultar `docker compose logs`; no se sustituye el backend por una demo.
 
-El contenedor web debe correr readonly, sin capacidades, sin socket Podman, con tmpfs `/tmp` de 16 MiB propietario 10001, memoria 128 MiB y 64 PIDs. Su CSP permite estilos inline porque React Flow y CodeMirror los necesitan; no permite scripts inline ni fuentes externas. C4 debe comprobar la CSP con el build servido antes de cerrar.
+```sh
+./infra/containers/dev.sh status
+./infra/containers/dev.sh logs
+./infra/containers/dev.sh down
+```
 
-## API y trabajo de análisis
+`RUSTOR_WEB_PORT=8090` cambia el puerto loopback; mantener la variable en los comandos posteriores. El proyecto Compose se llama `rustor`: una instancia por proyecto Docker; para otra instancia usar `docker compose -p otro-nombre` y otro puerto. `down` elimina únicamente esa instancia, conserva imágenes/cachés y no hace prune.
 
-`api.Containerfile` consume `infra/artifacts/rustor-api` y `job.Containerfile` consume `infra/artifacts/rustor-job`, construidos para la arquitectura y libc de las imágenes base con `Cargo.lock`. La API escucha en el puerto 8080 de la red privada y recibe `RUSTOR_RUNNER_SOCKET` con la ruta al socket montado del runner del host. El runner usa la entrada y salida estándar del job para enviar solicitudes y recibir el resultado.
+`up web`, `up rust`, `build web` y `build rust` se conservan como alias compatibles. Todos producen la misma imagen; BuildKit reutiliza las etapas que no cambiaron. Cargo y pnpm mantienen cachés independientes. La etapa MIR solo se recompila al cambiar su código/toolchain. El runtime final excluye Node, Cargo, fuentes del proyecto y cachés de construcción. El tamaño principal corresponde al compilador y al sysroot, preparados durante el build; no hay descargas durante una solicitud. Nightly se descarga del origen oficial `static-rust-lang-org.s3.amazonaws.com`, con checksums de rustup; el argumento de build `RUSTUP_DIST_SERVER` permite elegir `https://static.rust-lang.org` u otro endpoint del despliegue. El origen directo evita las transferencias incompletas observadas en el CDN durante la comprobación en este Mac.
 
-Las imágenes base `API_RUNTIME_IMAGE` y `RUST_TOOLCHAIN_IMAGE` se suministran por digest tras revisar dependencias y toolchain. La imagen job debe conservar rustc/sysroot legibles por UID 10001 y funcionar con `/work` noexec y readonly fuera de ese tmpfs. Un Containerfile no garantiza esos requisitos: es obligatorio el smoke real con parser, rustc y motor.
+## Procesos y límites
 
-La receta fija y todos los presupuestos siguen en [operación](../../docs/arquitectura/operacion-backend.md). B implementa esa receta en el runner; no usar estos archivos como un endpoint de comandos. C4 debe medir CPU, memoria, PIDs, red, mounts, timeout, eliminación, imagen ausente, controladores no delegados y privacidad de logs con los helpers confiables acordados, antes de afirmar aislamiento.
+La API sirve `/`, los assets y `/api/*` en el mismo origen, sin un proxy adicional. Al ser un único servicio usa el bridge existente de Docker, sin reservar otra subred por proyecto; solo publica el puerto loopback del host. Inicia el supervisor como una tarea interna; su socket Unix privado permanece dentro de `/work/run`. Un worker `rustor-job` por análisis hereda un grupo de procesos nuevo. Parser, rustc y MIR usan un directorio exclusivo `job-*` bajo `/work/jobs`.
 
-## Unidades y límites de este avance
+| Control | Configuración |
+| --- | --- |
+| Ejecuciones simultáneas | 1 activa, hasta 4 en cola; espera de cola de 2 s |
+| Plazo | 15 s por trabajo, 20 s por solicitud, hasta 5 s de limpieza |
+| Salida del worker | 65 MiB combinados; no publica una traza parcial |
+| Límites del worker | CPU 15 s por proceso, archivo 64 MiB, 128 descriptores, core dumps desactivados |
+| Contenedor completo | 2 CPU, 2 GiB RAM sin swap adicional, 256 PIDs |
+| Escritura | Raíz readonly; `/work` tmpfs de 128 MiB, noexec/nodev/nosuid, UID 10001, modo 0700 |
+| Privilegios | Usuario 10001:10001, sin capabilities, no-new-privileges |
+| Terminación | Init de Docker recolecta descendientes; SIGTERM cancela y espera limpieza; Docker impone la parada final |
 
-`../systemd/*.example` son plantillas sin instalar. El ejemplo web publica loopback:8088 y necesita una red rootless con la API y un digest revisado. La instalación debe comprobar que el usuario de la API pueda acceder al socket privado del runner con los mapeos UID/GID y las etiquetas SELinux del host.
+Al desconectarse el cliente, vencer el plazo o agotarse la salida, el supervisor termina el grupo completo, espera su desaparición y borra el directorio antes de liberar capacidad. También limpia los descendientes que sobrevivan a una salida normal del worker. Una limpieza no confirmada cierra la admisión hasta que mantenimiento la resuelva. El almacenamiento tiene un bloqueo exclusivo para impedir dos supervisores sobre el mismo directorio. Un arranque nuevo elimina directorios de trabajos anteriores, y reiniciar el contenedor descarta todo el tmpfs.
+
+La frontera de aislamiento es **el contenedor completo**. Los trabajos comparten usuario, memoria/PIDs y espacio de red con la API. Los límites de RAM/CPU/PIDs son globales; los rlimits no crean una sandbox por trabajo. Esta configuración sirve para uso local o controlado. No equivale al aislamiento por solicitud anterior ni debe anunciarse como un servicio público para ejecutar código hostil. Miri tampoco constituye una frontera de seguridad. La política del lenguaje sigue rechazando capacidades no admitidas.
+
+## Salud y comprobación
+
+`/healthz` informa vida de la API; `/api/v1/health` devuelve 200 únicamente tras verificar el worker/toolchain, con `executionMode: "supervised_processes"` y `executionReady: true`. `runnerAvailable` indica conexión al supervisor interno; no significa que exista un servicio del host. Las versiones efectivas del worker son nulas hasta verificarlo. Health no lanza un compilador por consulta.
+
+Con el contenedor iniciado y Python 3 disponible para los smokes opcionales:
+
+```sh
+python3 infra/containers/verify-container.py
+python3 infra/containers/verify-analysis.py
+python3 infra/containers/verify-extended.py
+python3 infra/containers/verify-lifecycle.py
+```
+
+`RUSTOR_VERIFY_URL` permite cambiar el origen. El último smoke requiere no tener otros análisis activos y usa `docker compose exec` para comprobar que desaparecen los directorios temporales después del éxito y de una desconexión HTTP. Los smokes no requieren runner ni almacenamiento de jobs en el host. Las pruebas Rust adicionales cubren cola, cancelación, timeout, salida y limpieza del árbol de procesos. La evidencia concreta se registra en el tablero y en [operación](../../docs/arquitectura/operacion-backend.md).

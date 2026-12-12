@@ -36,6 +36,12 @@ La gestión de implementación vive en `docs/specs/`:
 
 - [Requisitos y validación](calidad/requisitos-y-validacion.md): requisitos EARS y criterios para comprobar el resultado.
 - [Revisión de UI/UX y reglas del frontend](calidad/revision-ui-ux.md): imports, Oxc, hooks y comparación con el nuevo Stitch.
+- [Ámbitos y navegación espacial](calidad/ambitos-y-navegacion.md): traza de 64 MiB, slices filtrados, ámbitos de bucles, selección de tablas y salto a líneas ejecutadas.
+- [Consistencia y densidad de filas](calidad/consistencia-filas.md): resumen común de String y detalles unidos a su fila.
+- [Continuidad del workspace](calidad/continuidad-workspace.md): canvas anterior visible, guardado local, limpieza reversible y ajustes de ayuda/menú.
+- [Controles del canvas y espacios visibles](calidad/controles-canvas-y-espacios.md): rueda/Mayús/Control, fondo transparente e indicadores de espacios en CodeMirror.
+- [Heap y exploración de valores](calidad/heap-y-exploracion.md): tarjetas compactas, captura completa y navegación local de elementos, enlaces y fondos.
+- [Corrección de fidelidad y editor](calidad/fidelidad-stitch-editor.md): curvas/anclajes, ojos, editor hasta media pantalla y carriles de lifetimes.
 - [Avance y evidencia de C](calidad/avance-c.md): frontend implementado, comprobaciones, adaptación de Stitch y dependencias pendientes.
 
 ## Diseño

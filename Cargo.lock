@@ -485,14 +485,20 @@ dependencies = [
 name = "rustor-job"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
+ "rustix",
  "rustor-compiler",
  "rustor-contracts",
  "rustor-engine",
  "rustor-language",
+ "rustor-runner",
  "rustor-runner-protocol",
  "serde",
  "serde_json",
+ "syn 2.0.119",
  "tempfile",
+ "tokio",
+ "tokio-util",
  "uuid",
 ]
 
@@ -510,6 +516,7 @@ dependencies = [
 name = "rustor-runner"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "rustor-contracts",
  "rustor-runner-protocol",
  "serde",

@@ -1,5 +1,5 @@
 mod adapters;
-mod profile;
+mod mir;
 
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
@@ -10,8 +10,7 @@ use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::{json_len_within, limits, ContractError, CONTRACT_VERSION};
 use rustor_engine::{interpret, ModelError, TraceMetadata, MODEL_VERSION};
 use rustor_runner_protocol::{
-    remaining, unix_millis, ProfileProbe, Versions, WorkerFailure, WorkerRequest, WorkerResult,
-    REQUEST_BYTES,
+    remaining, unix_millis, Versions, WorkerFailure, WorkerRequest, WorkerResult, REQUEST_BYTES,
 };
 
 pub use adapters::SynLanguage;
@@ -52,23 +51,29 @@ impl<L: Language, C: Compiler> Job<L, C> {
         let output = io::stdout().lock();
         match mode {
             "probe" => {
-                let probe = self.profile()?;
+                let probe = self.checked_versions()?;
                 let input = WorkerRequest {
                     request: AnalyzeRequest {
                         contract_version: CONTRACT_VERSION,
                         client_revision: 0,
-                        source: "fn main() {}\n".into(),
+                        source: if mir::configured() {
+                            "struct RuntimeReady; fn main() { let _ready = RuntimeReady; }\n"
+                        } else {
+                            "fn main() {}\n"
+                        }
+                        .into(),
+                        stdin: String::new(),
                     },
                     job_id: uuid::Uuid::nil(),
                     deadline_unix_ms: unix_millis() + limits::JOB_TIME.as_millis() as u64,
                 };
                 if !matches!(self.execute(&input), Ok(WorkerResult::Trace { .. })) {
-                    return Err(io::Error::other("falló el análisis de prueba del perfil"));
+                    return Err(io::Error::other("falló el análisis de prueba del worker"));
                 }
                 write_result(output, &probe, REQUEST_BYTES)
             }
             "analyze" => {
-                if self.profile().is_err() {
+                if self.checked_versions().is_err() {
                     return write_result(
                         output,
                         &WorkerResult::Failed {
@@ -105,6 +110,31 @@ impl<L: Language, C: Compiler> Job<L, C> {
     fn execute(&self, input: &WorkerRequest) -> Result<WorkerResult, WorkerFailure> {
         let request = &input.request;
         request.validate().map_err(contract_failure)?;
+        if !request.stdin.is_empty() {
+            if mir::configured()
+                && request.contract_version == rustor_contracts::ContractVersion::V0_2
+            {
+                return mir::analyze(
+                    input,
+                    Instant::now() + remaining(input.deadline_unix_ms).min(limits::JOB_TIME),
+                    self.compiler.version(),
+                    &self.grammar_revision,
+                );
+            }
+            return diagnostics_result(
+                input,
+                AnalysisStage::Support,
+                vec![Diagnostic {
+                    origin: DiagnosticOrigin::Subset,
+                    severity: Severity::Error,
+                    code: Some("stdin_not_supported_by_model".into()),
+                    message: "La entrada estándar está registrada, pero el motor activo todavía no puede consumirla.".into(),
+                    explanation: Some("El motor MIR con stdin virtual aún no está integrado.".into()),
+                    span: None,
+                    related: Vec::new(),
+                }],
+            );
+        }
         let deadline = Instant::now() + remaining(input.deadline_unix_ms).min(limits::JOB_TIME);
         let parse_deadline = phase_deadline(deadline, limits::PARSE_TIME);
         ensure_time(parse_deadline)?;
@@ -116,7 +146,17 @@ impl<L: Language, C: Compiler> Job<L, C> {
                 return diagnostics_result(input, AnalysisStage::Syntax, diagnostics)
             }
             ParseResult::OutsideSubset(diagnostics) => {
-                return diagnostics_result(input, AnalysisStage::Support, diagnostics)
+                if mir::configured()
+                    && request.contract_version == rustor_contracts::ContractVersion::V0_2
+                {
+                    return mir::analyze(
+                        input,
+                        deadline,
+                        self.compiler.version(),
+                        &self.grammar_revision,
+                    );
+                }
+                return diagnostics_result(input, AnalysisStage::Support, diagnostics);
             }
         };
         program
@@ -171,12 +211,17 @@ impl<L: Language, C: Compiler> Job<L, C> {
         Versions {
             grammar_revision: self.grammar_revision.clone(),
             backend_parser_revision: self.language.revision().into(),
-            model_version: MODEL_VERSION.into(),
+            model_version: if mir::configured() {
+                mir::MODEL
+            } else {
+                MODEL_VERSION
+            }
+            .into(),
             compiler_version: self.compiler.version().into(),
         }
     }
 
-    fn profile(&self) -> io::Result<ProfileProbe> {
+    fn checked_versions(&self) -> io::Result<Versions> {
         let versions = self.versions();
         if !versions.valid()
             || versions.grammar_revision.starts_with("PENDING_")
@@ -186,12 +231,7 @@ impl<L: Language, C: Compiler> Job<L, C> {
                 "faltan las versiones efectivas del worker",
             ));
         }
-        let (selinux_confined, apparmor_confined) = profile::verify()?;
-        Ok(ProfileProbe {
-            versions,
-            selinux_confined,
-            apparmor_confined,
-        })
+        Ok(versions)
     }
 }
 

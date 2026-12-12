@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rustor_contracts::api::{AnalysisStage, AnalyzeRequest, ErrorCode};
 use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::limits;
-use rustor_contracts::source::source_sha256;
+use rustor_contracts::source::{source_sha256, stdin_sha256};
 use rustor_contracts::trace::Trace;
 use rustor_contracts::SourceIndex;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -14,9 +14,6 @@ use uuid::Uuid;
 pub const REQUEST_BYTES: usize = limits::SOURCE_BYTES * 6 + 2048;
 pub const REPLY_BYTES: usize = limits::WORKER_OUTPUT_BYTES + 2048;
 pub const CONTROL_BYTES: usize = 1024;
-pub const WORKER_UID: u32 = 10_001;
-pub const WORKER_GID: u32 = 10_001;
-pub const SWAP_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(
@@ -82,14 +79,6 @@ pub struct WorkerRequest {
     pub deadline_unix_ms: u64,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ProfileProbe {
-    pub versions: Versions,
-    pub selinux_confined: bool,
-    pub apparmor_confined: bool,
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkerFailure {
@@ -132,6 +121,8 @@ impl WorkerResult {
                 trace.client_revision == request.client_revision
                     && trace.source == request.source
                     && trace.source_sha256 == source_sha256(&request.source)
+                    && trace.stdin == request.stdin
+                    && trace.stdin_sha256 == stdin_sha256(&request.stdin)
                     && trace.validate().is_ok()
                     && trace.diagnostics.iter().all(|item| {
                         item.origin == DiagnosticOrigin::Rustc && item.severity != Severity::Error

@@ -1,0 +1,610 @@
+{
+  "heap": {
+    "ids": [
+      "heap:119",
+      "heap:197"
+    ],
+    "locations": [
+      {
+        "type": "Array",
+        "value": {
+          "type": "All",
+          "value": [
+            {
+              "type": "Uint",
+              "value": "104"
+            },
+            {
+              "type": "Uint",
+              "value": "111"
+            },
+            {
+              "type": "Uint",
+              "value": "108"
+            },
+            {
+              "type": "Uint",
+              "value": "97"
+            }
+          ]
+        }
+      },
+      {
+        "type": "Array",
+        "value": {
+          "type": "Only",
+          "value": [
+            [
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "1234"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              },
+              {
+                "type": "Int",
+                "value": "0"
+              }
+            ],
+            {
+              "type": "Int",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "stack": {
+    "frames": [
+      {
+        "id": "frame:1",
+        "locals": [
+          {
+            "id": "local:1:1",
+            "moved_paths": [
+              []
+            ],
+            "name": "s1",
+            "value": {
+              "type": "Adt",
+              "value": {
+                "alloc_kind": null,
+                "fields": [
+                  [
+                    "vec",
+                    {
+                      "type": "Adt",
+                      "value": {
+                        "alloc_kind": {
+                          "type": "Vec",
+                          "value": {
+                            "len": 4
+                          }
+                        },
+                        "fields": [
+                          [
+                            "buf",
+                            {
+                              "type": "Adt",
+                              "value": {
+                                "alloc_kind": null,
+                                "fields": [
+                                  [
+                                    "inner",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [
+                                          [
+                                            "ptr",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [
+                                                  [
+                                                    "pointer",
+                                                    {
+                                                      "type": "Adt",
+                                                      "value": {
+                                                        "alloc_kind": null,
+                                                        "fields": [
+                                                          [
+                                                            "pointer",
+                                                            {
+                                                              "type": "Pointer",
+                                                              "value": {
+                                                                "path": {
+                                                                  "parts": [
+                                                                    {
+                                                                      "type": "Index",
+                                                                      "value": 0
+                                                                    }
+                                                                  ],
+                                                                  "segment": {
+                                                                    "type": "Heap",
+                                                                    "value": {
+                                                                      "index": 0
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "range": null
+                                                              }
+                                                            }
+                                                          ]
+                                                        ],
+                                                        "name": "NonNull",
+                                                        "variant": null
+                                                      }
+                                                    }
+                                                  ],
+                                                  [
+                                                    "_marker",
+                                                    {
+                                                      "type": "Adt",
+                                                      "value": {
+                                                        "alloc_kind": null,
+                                                        "fields": [],
+                                                        "name": "PhantomData",
+                                                        "variant": null
+                                                      }
+                                                    }
+                                                  ]
+                                                ],
+                                                "name": "Unique",
+                                                "variant": null
+                                              }
+                                            }
+                                          ],
+                                          [
+                                            "cap",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [
+                                                  [
+                                                    "0",
+                                                    {
+                                                      "type": "Uint",
+                                                      "value": "4"
+                                                    }
+                                                  ]
+                                                ],
+                                                "name": "UsizeNoHighBit",
+                                                "variant": null
+                                              }
+                                            }
+                                          ],
+                                          [
+                                            "alloc",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [],
+                                                "name": "Global",
+                                                "variant": null
+                                              }
+                                            }
+                                          ]
+                                        ],
+                                        "name": "RawVecInner",
+                                        "variant": null
+                                      }
+                                    }
+                                  ],
+                                  [
+                                    "_marker",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [],
+                                        "name": "PhantomData",
+                                        "variant": null
+                                      }
+                                    }
+                                  ]
+                                ],
+                                "name": "RawVec",
+                                "variant": null
+                              }
+                            }
+                          ],
+                          [
+                            "len",
+                            {
+                              "type": "Uint",
+                              "value": "4"
+                            }
+                          ]
+                        ],
+                        "name": "Vec",
+                        "variant": null
+                      }
+                    }
+                  ]
+                ],
+                "name": "String",
+                "variant": null
+              }
+            }
+          },
+          {
+            "id": "local:2:1",
+            "moved_paths": [],
+            "name": "s2",
+            "value": {
+              "type": "Adt",
+              "value": {
+                "alloc_kind": null,
+                "fields": [
+                  [
+                    "vec",
+                    {
+                      "type": "Adt",
+                      "value": {
+                        "alloc_kind": {
+                          "type": "Vec",
+                          "value": {
+                            "len": 4
+                          }
+                        },
+                        "fields": [
+                          [
+                            "buf",
+                            {
+                              "type": "Adt",
+                              "value": {
+                                "alloc_kind": null,
+                                "fields": [
+                                  [
+                                    "inner",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [
+                                          [
+                                            "ptr",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [
+                                                  [
+                                                    "pointer",
+                                                    {
+                                                      "type": "Adt",
+                                                      "value": {
+                                                        "alloc_kind": null,
+                                                        "fields": [
+                                                          [
+                                                            "pointer",
+                                                            {
+                                                              "type": "Pointer",
+                                                              "value": {
+                                                                "path": {
+                                                                  "parts": [
+                                                                    {
+                                                                      "type": "Index",
+                                                                      "value": 0
+                                                                    }
+                                                                  ],
+                                                                  "segment": {
+                                                                    "type": "Heap",
+                                                                    "value": {
+                                                                      "index": 0
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "range": null
+                                                              }
+                                                            }
+                                                          ]
+                                                        ],
+                                                        "name": "NonNull",
+                                                        "variant": null
+                                                      }
+                                                    }
+                                                  ],
+                                                  [
+                                                    "_marker",
+                                                    {
+                                                      "type": "Adt",
+                                                      "value": {
+                                                        "alloc_kind": null,
+                                                        "fields": [],
+                                                        "name": "PhantomData",
+                                                        "variant": null
+                                                      }
+                                                    }
+                                                  ]
+                                                ],
+                                                "name": "Unique",
+                                                "variant": null
+                                              }
+                                            }
+                                          ],
+                                          [
+                                            "cap",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [
+                                                  [
+                                                    "0",
+                                                    {
+                                                      "type": "Uint",
+                                                      "value": "4"
+                                                    }
+                                                  ]
+                                                ],
+                                                "name": "UsizeNoHighBit",
+                                                "variant": null
+                                              }
+                                            }
+                                          ],
+                                          [
+                                            "alloc",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [],
+                                                "name": "Global",
+                                                "variant": null
+                                              }
+                                            }
+                                          ]
+                                        ],
+                                        "name": "RawVecInner",
+                                        "variant": null
+                                      }
+                                    }
+                                  ],
+                                  [
+                                    "_marker",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [],
+                                        "name": "PhantomData",
+                                        "variant": null
+                                      }
+                                    }
+                                  ]
+                                ],
+                                "name": "RawVec",
+                                "variant": null
+                              }
+                            }
+                          ],
+                          [
+                            "len",
+                            {
+                              "type": "Uint",
+                              "value": "4"
+                            }
+                          ]
+                        ],
+                        "name": "Vec",
+                        "variant": null
+                      }
+                    }
+                  ]
+                ],
+                "name": "String",
+                "variant": null
+              }
+            }
+          },
+          {
+            "id": "local:3:1",
+            "moved_paths": [],
+            "name": "vec",
+            "value": {
+              "type": "Adt",
+              "value": {
+                "alloc_kind": {
+                  "type": "Vec",
+                  "value": {
+                    "len": 26
+                  }
+                },
+                "fields": [
+                  [
+                    "buf",
+                    {
+                      "type": "Adt",
+                      "value": {
+                        "alloc_kind": null,
+                        "fields": [
+                          [
+                            "inner",
+                            {
+                              "type": "Adt",
+                              "value": {
+                                "alloc_kind": null,
+                                "fields": [
+                                  [
+                                    "ptr",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [
+                                          [
+                                            "pointer",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [
+                                                  [
+                                                    "pointer",
+                                                    {
+                                                      "type": "Pointer",
+                                                      "value": {
+                                                        "path": {
+                                                          "parts": [
+                                                            {
+                                                              "type": "Index",
+                                                              "value": 0
+                                                            }
+                                                          ],
+                                                          "segment": {
+                                                            "type": "Heap",
+                                                            "value": {
+                                                              "index": 1
+                                                            }
+                                                          }
+                                                        },
+                                                        "range": null
+                                                      }
+                                                    }
+                                                  ]
+                                                ],
+                                                "name": "NonNull",
+                                                "variant": null
+                                              }
+                                            }
+                                          ],
+                                          [
+                                            "_marker",
+                                            {
+                                              "type": "Adt",
+                                              "value": {
+                                                "alloc_kind": null,
+                                                "fields": [],
+                                                "name": "PhantomData",
+                                                "variant": null
+                                              }
+                                            }
+                                          ]
+                                        ],
+                                        "name": "Unique",
+                                        "variant": null
+                                      }
+                                    }
+                                  ],
+                                  [
+                                    "cap",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [
+                                          [
+                                            "0",
+                                            {
+                                              "type": "Uint",
+                                              "value": "26"
+                                            }
+                                          ]
+                                        ],
+                                        "name": "UsizeNoHighBit",
+                                        "variant": null
+                                      }
+                                    }
+                                  ],
+                                  [
+                                    "alloc",
+                                    {
+                                      "type": "Adt",
+                                      "value": {
+                                        "alloc_kind": null,
+                                        "fields": [],
+                                        "name": "Global",
+                                        "variant": null
+                                      }
+                                    }
+                                  ]
+                                ],
+                                "name": "RawVecInner",
+                                "variant": null
+                              }
+                            }
+                          ],
+                          [
+                            "_marker",
+                            {
+                              "type": "Adt",
+                              "value": {
+                                "alloc_kind": null,
+                                "fields": [],
+                                "name": "PhantomData",
+                                "variant": null
+                              }
+                            }
+                          ]
+                        ],
+                        "name": "RawVec",
+                        "variant": null
+                      }
+                    }
+                  ],
+                  [
+                    "len",
+                    {
+                      "type": "Uint",
+                      "value": "26"
+                    }
+                  ]
+                ],
+                "name": "Vec",
+                "variant": null
+              }
+            }
+          }
+        ],
+        "location": {
+          "end": 114,
+          "start": 100
+        },
+        "name": "main"
+      }
+    ]
+  },
+  "stderr": "",
+  "stdinOffset": 0
+}

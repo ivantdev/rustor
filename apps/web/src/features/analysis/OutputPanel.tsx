@@ -2,36 +2,64 @@ import type { Diagnostic, Snapshot } from '@rustor/contracts-web';
 import {
   ChevronDown,
   ChevronUp,
-  List,
+  Keyboard,
   Maximize2,
   MessageSquareWarning,
   Terminal,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { ResizeHandle } from '@/components/ui/ResizeHandle';
 import { TabList } from '@/components/ui/TabList';
+import { StdinEditor } from '@/features/editor/StdinEditor';
+import { boundedNumber, isBoolean } from '@/features/workspace/storage';
+import { useWorkspacePreference } from '@/hooks/useWorkspacePreference';
 
 import styles from './OutputPanel.module.css';
 
 export function OutputPanel({
+  revealVersion = 0,
   step,
   diagnostics,
-  traceSource,
   busy,
+  tab,
+  onTabChange,
+  stdin,
+  onStdinChange,
 }: {
-  step: Snapshot;
+  revealVersion?: number;
+  step: Snapshot | null;
   diagnostics: { items: Diagnostic[]; source: string; stage: string };
-  traceSource: string;
   busy: boolean;
+  tab: string;
+  onTabChange: (tab: string) => void;
+  stdin: string;
+  onStdinChange: (value: string) => void;
 }) {
-  const [tab, setTab] = useState('console');
-  const [collapsed, setCollapsed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [height, setHeight] = useWorkspacePreference('output-height', 152, boundedNumber(90, 520));
+  const [collapsed, setCollapsed] = useWorkspacePreference('output-collapsed', false, isBoolean);
+  const [expanded, setExpanded] = useWorkspacePreference('output-expanded', false, isBoolean);
+  useEffect(() => {
+    if (revealVersion > 0) setCollapsed(false);
+  }, [revealVersion, setCollapsed]);
   const errors = diagnostics.items.filter((d) => d.severity === 'error').length;
   const warnings = diagnostics.items.filter((d) => d.severity === 'warning').length;
   return (
     <div className={styles.output} data-expanded={expanded} data-collapsed={collapsed}>
+      {!collapsed ? (
+        <ResizeHandle
+          label="Altura del panel de salida"
+          orientation="horizontal"
+          value={height}
+          min={90}
+          max={520}
+          onChange={(next) => {
+            setHeight(next);
+            setExpanded(false);
+          }}
+        />
+      ) : null}
       <div className={styles.heading}>
         <TabList
           prefix="output"
@@ -39,7 +67,7 @@ export function OutputPanel({
           label="Paneles inferiores"
           value={tab}
           onChange={(id) => {
-            setTab(id);
+            onTabChange(id);
             setCollapsed(false);
           }}
           items={[
@@ -48,7 +76,7 @@ export function OutputPanel({
               label: (
                 <>
                   <Terminal size={14} aria-hidden="true" />
-                  Consola (stdout)
+                  Consola
                 </>
               ),
             },
@@ -62,11 +90,11 @@ export function OutputPanel({
               ),
             },
             {
-              id: 'events',
+              id: 'input',
               label: (
                 <>
-                  <List size={14} aria-hidden="true" />
-                  Eventos
+                  <Keyboard size={14} aria-hidden="true" />
+                  Input
                 </>
               ),
             },
@@ -101,12 +129,26 @@ export function OutputPanel({
           aria-labelledby={`output-tab-${tab}`}
           tabIndex={0}
           className={styles.body}
+          style={{ height: expanded ? 330 : height }}
         >
           {tab === 'console' ? (
             <div className={styles.console}>
               <span aria-hidden="true">$</span>
-              <pre>{step.stdout || '(sin salida en stdout)'}</pre>
-              <small>Salida hasta el paso {step.index}</small>
+              <pre>
+                {step
+                  ? step.stdout || '(sin salida en stdout)'
+                  : 'Analiza este código para ver su salida.'}
+              </pre>
+              {step ? <small>Salida hasta el paso {step.index}</small> : null}
+              {step?.runtime ? (
+                <small>{step.runtime.stdinOffset} bytes leídos de stdin · interpretación MIR</small>
+              ) : null}
+              {step?.runtime?.stderr ? (
+                <>
+                  <strong>stderr</strong>
+                  <pre>{step.runtime.stderr}</pre>
+                </>
+              ) : null}
             </div>
           ) : tab === 'diagnostics' ? (
             <>
@@ -116,9 +158,6 @@ export function OutputPanel({
                 </strong>
                 <span>{diagnostics.stage}</span>
               </div>
-              {diagnostics.source !== traceSource ? (
-                <p>Estos diagnósticos pertenecen al borrador analizado, no a la traza anterior.</p>
-              ) : null}
               {diagnostics.items.length ? (
                 <ul className={styles.messages}>
                   {diagnostics.items.map((d, i) => (
@@ -149,14 +188,11 @@ export function OutputPanel({
               )}
             </>
           ) : (
-            <ol className={styles.events}>
-              {step.events.map((event, i) => (
-                <li key={`${event.kind}:${i}`}>
-                  <code>{event.kind}</code>
-                  <span>{event.message}</span>
-                </li>
-              ))}
-            </ol>
+            <StdinEditor
+              value={stdin}
+              byteCount={new TextEncoder().encode(stdin).length}
+              onChange={onStdinChange}
+            />
           )}
         </section>
       ) : null}

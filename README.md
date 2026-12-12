@@ -1,12 +1,12 @@
 # Rustor
 
-Nombre provisional. Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
+Visualizador web educativo de un subconjunto de Rust para explicar propiedad, préstamos, ámbitos y memoria mediante pasos navegables.
 
-**Estado del desarrollo.** Rustor integra el parser ANTLR/syn de A, el backend y el motor didáctico de B y la interfaz web de C. El [tablero](docs/specs/tareas.md) registra el alcance probado y las comprobaciones pendientes del aislamiento en Podman. El plan contempla siete días y ocho horas humanas por integrante. Consultar el [manual de la web](apps/web/README.md) para arrancar el editor y conectarlo a la API.
+**Estado del desarrollo.** Rustor integra el parser ANTLR/syn, el motor didáctico del núcleo y la interfaz web. La ampliación S08 ejecuta MIR en el backend aislado y admite structs/impl de usuario, recursión, Box/Option y entrada estándar preparada. El navegador reproduce la traza completa sin mantener un proceso por cada usuario. El [tablero](docs/specs/tareas.md) registra el alcance probado y las evidencias del contenedor supervisado. El plan contempla siete días y ocho horas humanas por integrante. Consultar el [manual de la web](apps/web/README.md) para arrancar el editor y conectarlo a la API.
 
 ## Verificación local
 
-Usar Linux para las pruebas de sockets, Rust **1.98.1** mediante `rustup`, Node.js **22.22.0** y pnpm **11.25.0**. Los archivos `rust-toolchain.toml`, `.node-version`, `Cargo.lock` y `pnpm-lock.yaml` documentan las versiones.
+Usar Linux para las pruebas de sockets, Rust **1.98.1** mediante `rustup`, Node.js **22.22.0** y pnpm según `packageManager`. Los archivos `rust-toolchain.toml`, `.node-version`, `Cargo.lock` y `pnpm-lock.yaml` documentan las versiones.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -35,20 +35,20 @@ Los requisitos para arrancar la API y preparar la imagen con el worker están en
 - ANTLR 4.13.2, destino TypeScript, con lexer, parser y Visitor.
 - Axum + Tokio para API y orquestación; Serde + Schemars para contratos y tipos web generados.
 - Parser autoritativo Rust con `syn` y AST contrastado con el Visitor ANTLR mediante el corpus común.
-- API en contenedor Podman; runner privado en el host y un contenedor efímero acotado por análisis.
-- `rustc` estable en un runner aislado para validar compilación y obtener diagnósticos reales.
-- Motor didáctico propio en backend para generar la traza del subconjunto admitido.
+- Un contenedor con web/API y supervisor interno; un proceso y directorio temporal por análisis.
+- API/runner en Rust estable; worker con `nightly-2026-05-01` fijada y Miri compatible para validar e interpretar MIR.
+- Motor didáctico propio para el núcleo; intérprete MIR con observador adaptado de Aquascope para tipos y métodos de usuario.
 - Snapshots completos e inmutables en memoria del navegador para avanzar, retroceder y saltar sin volver a ejecutar ni consultar al servidor.
 - Cargo workspace + pnpm para la web; `cargo test`, Vitest y Playwright para validación.
 - Sin crates externos en los programas del usuario; compilación limitada a 10 s y trabajo completo a 15 s, con límites de recursos y limpieza. Ver [operación](docs/arquitectura/operacion-backend.md).
 
 React Flow ofrece un espacio navegable de nodos y conexiones; internamente usa elementos DOM y SVG. No se requiere implementar dibujo, selección y navegación directamente sobre un elemento HTML Canvas.
 
-El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/7711864154880023892). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
+El diseño se basará en [este proyecto de Stitch](https://stitch.google.com/projects/6887810562928886048). Su sistema visual está extraído en [DESIGN.md](DESIGN.md); la [referencia de diseño](docs/diseno/referencia-stitch.md) registra procedencia y adaptaciones al alcance.
 
 ## Ejecutar la web
 
-Con Node >=22.12 y pnpm 10.24.0, ejecutar desde esta carpeta:
+Con la versión de Node de `.node-version` y la de pnpm indicada en `packageManager` de `package.json`, ejecutar desde esta carpeta:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -56,6 +56,28 @@ pnpm dev
 ```
 
 Abrir `http://127.0.0.1:5173`. Las demos están identificadas como trazas manuales. «Analizar» requiere el backend Rust; las pruebas HTTP usan dobles explícitos. Comprobaciones: `pnpm check`, `pnpm test`, `pnpm build`.
+
+## Ejecutar el proyecto con contenedores
+
+En macOS con Docker Desktop o Linux con Docker Engine y Compose v2:
+
+```sh
+./infra/containers/dev.sh up
+```
+
+Abrir `http://127.0.0.1:8088`. Un único contenedor sirve web y API, y supervisa workers con rustc/MIR. No requiere Podman, runner del host, Rust ni Node/pnpm externos. Cada análisis tiene un directorio y grupo de procesos propios; RAM, CPU y PIDs están limitados a nivel del contenedor. Esta variante es para uso local o controlado: comparte el aislamiento entre API y trabajos.
+
+```sh
+./infra/containers/dev.sh up web   # reconstruir con cachés de Rust
+./infra/containers/dev.sh up rust  # reconstruir con cachés del frontend
+./infra/containers/dev.sh status
+./infra/containers/dev.sh logs
+./infra/containers/dev.sh down
+```
+
+Pegar el programa en «Código Rust», añadir «Entrada estándar (stdin)» si lee datos y pulsar «Analizar». La entrada se envía completa; al agotarse devuelve EOF. El árbol de ejemplo está en [binary-tree.rs](examples/extended-language/binary-tree.rs). No se permiten paquetes externos, red, procesos, archivos del host, `unsafe` ni hilos. El [informe S08](docs/specs/008-lenguaje-ampliado/evidencia-integracion.md) detalla pruebas y límites de la visualización.
+
+El [Dockerfile](Dockerfile) construye la imagen única y conserva cachés de pnpm/Cargo. Las instrucciones de Docker, prerrequisitos del host y límites de validación están en el [manual de contenedores](infra/containers/README.md).
 
 ## Por dónde empezar
 

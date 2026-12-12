@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,9 +29,15 @@ enum Event {
 struct ControlledRuntime {
     report: mpsc::UnboundedSender<Event>,
     cleanup: Arc<Semaphore>,
+    availability_checks: Arc<AtomicUsize>,
 }
 
 impl Runtime for ControlledRuntime {
+    async fn available(&self) -> bool {
+        self.availability_checks.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
     async fn verify(&self) -> Result<Versions, RuntimeError> {
         Ok(Versions {
             grammar_revision: "test-only".into(),
@@ -74,6 +81,7 @@ struct Server {
     task: JoinHandle<()>,
     events: mpsc::UnboundedReceiver<Event>,
     cleanup: Arc<Semaphore>,
+    availability_checks: Arc<AtomicUsize>,
 }
 
 impl Server {
@@ -84,9 +92,11 @@ impl Server {
         let stop = CancellationToken::new();
         let (report, events) = mpsc::unbounded_channel();
         let cleanup = Arc::new(Semaphore::new(0));
+        let availability_checks = Arc::new(AtomicUsize::new(0));
         let runtime = ControlledRuntime {
             report,
             cleanup: cleanup.clone(),
+            availability_checks: availability_checks.clone(),
         };
         let shutdown = stop.clone();
         let task = tokio::spawn(async move {
@@ -101,6 +111,7 @@ impl Server {
             task,
             events,
             cleanup,
+            availability_checks,
         };
         assert_eq!(server.event().await, Event::StartupSweep);
         timeout(Duration::from_secs(2), async {
@@ -129,6 +140,7 @@ impl Server {
             contract_version: CONTRACT_VERSION,
             client_revision: 7,
             source: "fn main() {}".into(),
+            stdin: String::new(),
         };
         send(
             &mut stream,
@@ -181,8 +193,6 @@ async fn admission_is_global_and_queue_wait_expires() {
     let mut server = Server::start().await;
     let (first, a) = server.accepted(10_000).await;
     assert_eq!(server.event().await, Event::Active(a));
-    let (second, b) = server.accepted(10_000).await;
-    assert_eq!(server.event().await, Event::Active(b));
     let mut queued = Vec::new();
     for _ in 0..4 {
         queued.push(server.accepted(10_000).await.0);
@@ -203,7 +213,7 @@ async fn admission_is_global_and_queue_wait_expires() {
         ));
     }
     assert!(server.events.try_recv().is_err());
-    drop((first, second));
+    drop(first);
     server.finish().await;
 }
 
@@ -212,8 +222,6 @@ async fn only_the_job_connection_can_cancel_and_capacity_returns_after_cleanup()
     let mut server = Server::start().await;
     let (first, a) = server.accepted(10_000).await;
     assert_eq!(server.event().await, Event::Active(a));
-    let (second, b) = server.accepted(10_000).await;
-    assert_eq!(server.event().await, Event::Active(b));
     let (mut third, c) = server.accepted(10_000).await;
     send(&mut third, &Request::Cancel { job_id: a }, CONTROL_BYTES)
         .await
@@ -235,7 +243,7 @@ async fn only_the_job_connection_can_cancel_and_capacity_returns_after_cleanup()
     assert_eq!(server.event().await, Event::Cancelling(c));
     server.cleanup.add_permits(1);
     assert_eq!(server.event().await, Event::Cleaned(c));
-    drop((second, third));
+    drop(third);
     server.finish().await;
 }
 
@@ -257,5 +265,29 @@ async fn deadline_fires_and_shutdown_cancels_active_work() {
     assert_eq!(server.event().await, Event::Cancelling(b));
     server.cleanup.add_permits(1);
     assert_eq!(server.event().await, Event::Cleaned(b));
+    server.finish().await;
+}
+
+#[tokio::test]
+async fn concurrent_health_reads_verified_profile_without_spawning_workers() {
+    let server = Server::start().await;
+    let mut checks = Vec::new();
+    for _ in 0..8 {
+        let path = server.path.clone();
+        checks.push(tokio::spawn(async move {
+            let mut stream = UnixStream::connect(path).await.unwrap();
+            send(&mut stream, &Request::Health, CONTROL_BYTES)
+                .await
+                .unwrap();
+            assert!(matches!(
+                response(&mut stream).await,
+                Reply::Health { profile: Some(_) }
+            ));
+        }));
+    }
+    for check in checks {
+        check.await.unwrap();
+    }
+    assert_eq!(server.availability_checks.load(Ordering::SeqCst), 0);
     server.finish().await;
 }

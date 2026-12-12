@@ -29,7 +29,8 @@ async function readBounded(response: Response): Promise<unknown> {
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 9 * 1024 * 1024) throw new Error('La respuesta supera 9 MiB.');
+      if (bytes > limits.responseBytes)
+        throw new Error(`La respuesta supera ${limits.responseBytes / 1024 / 1024} MiB.`);
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode()) as unknown;
@@ -41,6 +42,7 @@ async function readBounded(response: Response): Promise<unknown> {
 
 export async function analyzeSource(
   source: string,
+  stdin: string,
   revision: number,
   signal: AbortSignal,
 ): Promise<AnalyzeResponse> {
@@ -49,10 +51,13 @@ export async function analyzeSource(
     new TextEncoder().encode(source).length > limits.sourceBytes
   )
     throw new Error('El programa supera 16 KiB.');
+  if (new TextEncoder().encode(stdin).length > limits.stdinBytes)
+    throw new Error('La entrada estándar supera 16 KiB.');
   const request: AnalyzeRequest = {
     contractVersion: CONTRACT_VERSION,
     clientRevision: revision,
     source,
+    stdin,
   };
   if (!isAnalyzeRequest(request))
     throw new Error('La fuente o revisión no cumple el contrato de análisis.');

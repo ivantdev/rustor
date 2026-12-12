@@ -373,6 +373,31 @@ async fn rejects_invalid_requests_before_admission_and_honors_both_size_boundari
 }
 
 #[tokio::test]
+async fn rejects_stdin_over_16kib_before_admission_and_accepts_exact_utf8_boundary() {
+    let server = TestServer::start(Mode::Diagnostics).await;
+    let request = |stdin: &str| {
+        serde_json::to_vec(&json!({
+            "contractVersion": "0.2",
+            "clientRevision": 7,
+            "source": "",
+            "stdin": stdin,
+        }))
+        .unwrap()
+    };
+    let oversized = request(&format!("{}a", "á".repeat(limits::STDIN_BYTES / 2)));
+    let (status, _, result) = exchange(server.addr, "POST", "/api/v1/analyze", &oversized).await;
+    assert_eq!(status, 413);
+    assert_eq!(result["error"]["code"], "input_too_large");
+    assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 0);
+
+    let boundary = request(&"á".repeat(limits::STDIN_BYTES / 2));
+    let (status, _, _) = exchange(server.addr, "POST", "/api/v1/analyze", &boundary).await;
+    assert_eq!(status, 200);
+    assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 1);
+    server.finish().await;
+}
+
+#[tokio::test]
 async fn http_disconnect_cancels_the_active_unix_job() {
     let server = TestServer::start(Mode::AwaitDisconnect).await;
     let stream = send_request(
@@ -400,17 +425,13 @@ async fn http_queue_expiration_returns_retry_after() {
     timeout(Duration::from_secs(2), server.runtime.started.notified())
         .await
         .unwrap();
-    let second = send_request(server.addr, "POST", "/api/v1/analyze", &body).await;
-    timeout(Duration::from_secs(2), server.runtime.started.notified())
-        .await
-        .unwrap();
     let (status, headers, result) = exchange(server.addr, "POST", "/api/v1/analyze", &body).await;
     assert_eq!(status, 429);
     assert!(headers
         .lines()
         .any(|header| header.eq_ignore_ascii_case("retry-after: 2")));
     assert_eq!(result["error"]["code"], "busy");
-    drop((first, second));
+    drop(first);
     server.finish().await;
 }
 
@@ -436,7 +457,7 @@ async fn translates_service_failures_and_reports_unverified_profile() {
         if matches!(mode, Mode::NotReady) {
             let (status, _, health) = exchange(server.addr, "GET", "/api/v1/health", &[]).await;
             assert_eq!(status, 503);
-            assert_eq!(health["podmanProfileVerified"], false);
+            assert_eq!(health["executionReady"], false);
             assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 0);
         }
         server.finish().await;

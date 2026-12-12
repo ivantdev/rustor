@@ -23,6 +23,8 @@ Las horas son presupuesto, no promesa de duración. La disponibilidad de agentes
 
 ## Núcleo comprometido para planificar
 
+Este apartado describe el núcleo 0.1. El 11 de diciembre de 2026 Iván autorizó ampliarlo con structs definidos por el usuario, impl y las construcciones necesarias para su árbol binario. La nueva [S08](../specs/008-lenguaje-ampliado/spec.md) separa el soporte del lenguaje de las capacidades de seguridad y registra los criterios de integración. La ampliación todavía no está implementada; [ADR-007](../arquitectura/decisiones-tecnicas.md#adr-007-ampliación-sobre-mir-y-reutilización-de-un-intérprete) elige reutilizar interpretación sobre MIR en el backend, con viabilidad del componente pendiente de probar. No se habilita internet ni instalación de paquetes por ese cambio de alcance.
+
 | Área | Construcciones admitidas |
 | --- | --- |
 | Programa | Un archivo UTF-8, edición Rust 2021, una función `fn main()` sin parámetros ni retorno |
@@ -73,3 +75,7 @@ Las referencias se declaran directamente desde una variable; inicialmente no se 
 ## Criterio para ampliar
 
 El núcleo debe pasar los casos semánticos, la reproducción debe funcionar sin red una vez recibida la traza y la instalación debe poder repetirse en otro equipo. El día 5 cierra funcionalidades. Las ampliaciones son candidatas, no parte de la promesa de entrega.
+
+## S08 implementada: tipos de usuario y entrada preparada
+
+El alcance inicial anterior se conserva para el núcleo y su corpus 0.1. La ampliación autorizada usa contrato 0.2 e interpretación MIR en el backend: structs/impl de usuario, métodos, recursión, Option/Box, patrones y ciclos del caso del árbol, además de stdin preparado. Su representación es dinámica y no un análisis general NLL. La [spec S08](../specs/008-lenguaje-ampliado/spec.md) y la [evidencia](../specs/008-lenguaje-ampliado/evidencia-integracion.md) delimitan soporte, denegaciones y pruebas; no se promete Rust completo.

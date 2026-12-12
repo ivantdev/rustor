@@ -10,7 +10,8 @@ export type ErrorCode =
   | "runner_unavailable"
   | "analysis_timeout"
   | "internal_error";
-export type ContractVersion = "0.1";
+export type ContractVersion = "0.1" | "0.2";
+export type ExecutionMode = "supervised_processes";
 export type AnalyzeResponse =
   | {
       clientRevision: number;
@@ -18,6 +19,7 @@ export type AnalyzeResponse =
       outcome: "trace";
       requestId: string;
       sourceSha256: string;
+      stdinSha256: string;
       trace: Trace;
     }
   | {
@@ -28,6 +30,7 @@ export type AnalyzeResponse =
       requestId: string;
       sourceSha256: string;
       stage: AnalysisStage;
+      stdinSha256: string;
     };
 export type Edition = "2021";
 export type CompilerStatus = "accepted";
@@ -133,6 +136,120 @@ export type TraceEvent =
 export type AllocationKind = "string";
 export type AllocationState = "allocated" | "freed";
 export type LoanState = "active" | "ended";
+export type RuntimeValue =
+  | {
+      type: "Bool";
+      value: boolean;
+    }
+  | {
+      type: "Char";
+      value: number;
+    }
+  | {
+      type: "Uint";
+      value: string;
+    }
+  | {
+      type: "Int";
+      value: string;
+    }
+  | {
+      type: "Float";
+      value: string;
+    }
+  | {
+      type: "FnPtr";
+    }
+  | {
+      type: "Tuple";
+      value: RuntimeValue[];
+    }
+  | {
+      type: "Array";
+      value: RuntimeArray;
+    }
+  | {
+      type: "Adt";
+      value: {
+        alloc_kind: RuntimeAllocationKind | null;
+        fields: [string, RuntimeValue][];
+        name: string;
+        variant: string | null;
+      };
+    }
+  | {
+      type: "Pointer";
+      value: {
+        path: RuntimePath;
+        range: number | null;
+      };
+    }
+  | {
+      type: "Unallocated";
+      value: {
+        alloc_id: number | null;
+      };
+    };
+export type RuntimeArray =
+  | {
+      type: "All";
+      value: RuntimeValue[];
+    }
+  | {
+      type: "Only";
+      /**
+       * @minItems 2
+       * @maxItems 2
+       */
+      value: [RuntimeValue[], RuntimeValue];
+    };
+export type RuntimeAllocationKind =
+  | {
+      type: "String";
+      value: {
+        len: number;
+      };
+    }
+  | {
+      type: "Vec";
+      value: {
+        len: number;
+      };
+    }
+  | {
+      type: "Box";
+    };
+export type RuntimePathPart =
+  | {
+      type: "Field";
+      value: number;
+    }
+  | {
+      type: "Index";
+      value: number;
+    }
+  | {
+      type: "Subslice";
+      /**
+       * @minItems 2
+       * @maxItems 2
+       */
+      value: [number, number];
+    };
+export type RuntimeSegment =
+  | {
+      type: "Stack";
+      value: {
+        frame: number;
+        local: string;
+      };
+    }
+  | {
+      type: "Heap";
+      value: {
+        index: number;
+      };
+    };
 export type AnalysisStage = "syntax" | "support" | "compile" | "model";
 
 export interface ContractTypes {
@@ -175,9 +292,10 @@ export interface HealthResponse {
   backendParserRevision: string | null;
   compilerVersion: string | null;
   contractVersion: ContractVersion;
+  executionMode: ExecutionMode;
+  executionReady: boolean;
   grammarRevision: string | null;
   modelVersion: string | null;
-  podmanProfileVerified: boolean;
   runnerAvailable: boolean;
   serviceVersion: string;
 }
@@ -185,6 +303,7 @@ export interface AnalyzeRequest {
   clientRevision: number;
   contractVersion: ContractVersion;
   source: string;
+  stdin: string;
 }
 export interface Trace {
   backendParserRevision: string;
@@ -198,6 +317,8 @@ export interface Trace {
   snapshots: Snapshot[];
   source: string;
   sourceSha256: string;
+  stdin: string;
+  stdinSha256: string;
   traceId: string;
 }
 export interface Compiler {
@@ -212,6 +333,7 @@ export interface Snapshot {
   heap: Allocation[];
   index: number;
   loans: Loan[];
+  runtime?: RuntimeState | null;
   scopes: Scope[];
   span: Span | null;
   stdout: string;
@@ -242,6 +364,46 @@ export interface Loan {
   referenceBindingId: string;
   state: LoanState;
   targetBindingId: string;
+}
+/**
+ * Memory observed while interpreting compiler MIR. Dynamic pointers are not NLL loan regions.
+ */
+export interface RuntimeState {
+  heap: RuntimeHeap;
+  stack: RuntimeStack;
+  stderr: string;
+  stdinOffset: number;
+}
+export interface RuntimeHeap {
+  ids: string[];
+  locations: RuntimeValue[];
+}
+export interface RuntimePath {
+  parts: RuntimePathPart[];
+  segment: RuntimeSegment;
+}
+export interface RuntimeStack {
+  frames: RuntimeFrame[];
+}
+export interface RuntimeFrame {
+  id: string;
+  locals: RuntimeLocal[];
+  location: Span | null;
+  name: string;
+  scopes?: RuntimeScope[];
+}
+export interface RuntimeLocal {
+  id?: string | null;
+  moved_paths: RuntimePathPart[][];
+  name: string;
+  scopeId?: string | null;
+  value: RuntimeValue;
+}
+export interface RuntimeScope {
+  id: string;
+  name: string;
+  parentId: string | null;
+  span: Span;
 }
 export interface Scope {
   active: boolean;

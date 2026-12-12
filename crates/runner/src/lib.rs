@@ -1,6 +1,6 @@
-pub mod podman;
 mod process;
 mod socket;
+pub mod supervised;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -132,6 +132,10 @@ impl<R: Runtime> Supervisor<R> {
                 status.cleaning.remove(&id);
             }
         }
+        // Keep capacity available after the real worker/toolchain startup probe.
+        if !startup && self.current_profile().await.is_some() {
+            return;
+        }
         // The trusted probe uses the same resources as one analysis. Only probe when idle.
         let Ok(_idle) = self
             .active
@@ -253,10 +257,8 @@ async fn connection<R: Runtime>(
     let received = Instant::now();
     let (request, wait) = match request {
         Request::Health => {
-            let profile = timeout(limits::QUEUE_WAIT, state.current_profile())
-                .await
-                .ok()
-                .flatten();
+            // Health reads cached readiness without consuming an analysis slot.
+            let profile = state.profile();
             bounded_send(&mut stream, Reply::Health { profile }).await;
             return;
         }
@@ -334,6 +336,77 @@ async fn bounded_send(stream: &mut UnixStream, reply: Reply) {
 mod tests {
     use super::*;
     use rustor_contracts::CONTRACT_VERSION;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    struct AvailabilityRuntime {
+        available: AtomicBool,
+        probes: AtomicUsize,
+        sweeps: AtomicUsize,
+    }
+
+    impl Runtime for AvailabilityRuntime {
+        async fn available(&self) -> bool {
+            self.available.load(Ordering::SeqCst)
+        }
+
+        async fn verify(&self) -> Result<Versions, RuntimeError> {
+            self.probes.fetch_add(1, Ordering::SeqCst);
+            if !self.available().await {
+                return Err(RuntimeError::Job(WorkerFailure::Unavailable));
+            }
+            Ok(Versions {
+                grammar_revision: "test-only".into(),
+                backend_parser_revision: "test-only".into(),
+                model_version: "test-only".into(),
+                compiler_version: "test-only".into(),
+            })
+        }
+
+        async fn execute(
+            &self,
+            _: WorkerRequest,
+            _: Instant,
+            _: CancellationToken,
+        ) -> Result<WorkerResult, RuntimeError> {
+            Err(RuntimeError::Job(WorkerFailure::Unavailable))
+        }
+
+        async fn sweep(&self, _: bool, _: &[Uuid]) -> Result<(), RuntimeError> {
+            self.sweeps.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn maintenance_preserves_capacity_and_reprobes_after_availability_loss() {
+        let supervisor = Supervisor {
+            runtime: AvailabilityRuntime {
+                available: AtomicBool::new(true),
+                probes: AtomicUsize::new(0),
+                sweeps: AtomicUsize::new(0),
+            },
+            active: Arc::new(Semaphore::new(limits::ACTIVE_JOBS)),
+            admitted: Arc::new(Semaphore::new(limits::ACTIVE_JOBS + limits::QUEUED_JOBS)),
+            status: Mutex::new(Status::default()),
+        };
+        supervisor.refresh(true).await;
+        supervisor.refresh(false).await;
+        assert_eq!(supervisor.runtime.probes.load(Ordering::SeqCst), 1);
+        assert_eq!(supervisor.runtime.sweeps.load(Ordering::SeqCst), 2);
+        assert_eq!(supervisor.active.available_permits(), limits::ACTIVE_JOBS);
+        assert!(supervisor.profile().is_some());
+
+        supervisor.runtime.available.store(false, Ordering::SeqCst);
+        supervisor.refresh(false).await;
+        assert_eq!(supervisor.runtime.probes.load(Ordering::SeqCst), 2);
+        assert!(supervisor.profile().is_none());
+
+        supervisor.runtime.available.store(true, Ordering::SeqCst);
+        supervisor.refresh(false).await;
+        assert_eq!(supervisor.runtime.probes.load(Ordering::SeqCst), 3);
+        assert_eq!(supervisor.runtime.sweeps.load(Ordering::SeqCst), 4);
+        assert!(supervisor.profile().is_some());
+    }
 
     struct InterruptedCleanup(Uuid);
 
@@ -385,6 +458,7 @@ mod tests {
             contract_version: CONTRACT_VERSION,
             client_revision: 0,
             source: "fn main() {}".into(),
+            stdin: String::new(),
         };
         let start = Instant::now();
         let reply = supervisor

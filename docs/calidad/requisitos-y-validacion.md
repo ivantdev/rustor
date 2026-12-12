@@ -25,8 +25,8 @@ Los requisitos siguientes definen aceptación del núcleo. EARS organiza condici
 | R17 | Cuando se descargue una traza, el archivo deberá incluir fuente, hash, versiones y todos los snapshots reproducibles. | B+C |
 | R18 | El sistema deberá identificar la traza como modelo didáctico y las ubicaciones de memoria como simbólicas. | B+C |
 | R19 | Cuando se reciba un programa con crates externos, archivos de proyecto, atributos o macros no admitidas, el backend deberá rechazarlo antes de compilar y no descargar dependencias. | A+B |
-| R20 | Mientras se procese una fuente, el trabajo deberá ejecutarse separado de la API bajo el perfil Podman y los presupuestos de operación. | A+B+C |
-| R21 | Si faltan controles efectivos de aislamiento o la imagen fijada, el runner deberá rechazar trabajos sin desactivar restricciones. | B+C |
+| R20 | Mientras se procese una fuente, el trabajo deberá ejecutarse como proceso supervisado con temporal y grupo propios dentro del contenedor único, bajo los presupuestos de operación (ADR-005 actualizado el 11 de diciembre de 2026). | A+B+C |
+| R21 | Si falla la verificación real del worker/toolchain o queda una limpieza sin confirmar, el supervisor deberá rechazar trabajos y comunicar indisponibilidad. | B+C |
 | R22 | Para los fixtures del subconjunto, el Visitor ANTLR web y el adaptador Rust deberán producir AST, posiciones y decisiones de soporte equivalentes según el corpus común. | A |
 
 ## Corpus de aceptación
@@ -55,9 +55,9 @@ Los snippets concretos y sus salidas se crearán durante implementación bajo `e
 | T18 | Arrastrar cámara, seleccionar y descargar | Datos invariantes; detalle textual; JSON completo | R12,R15,R17,R18 |
 | T19 | `extern crate`, `use`, atributos, includes, macro propia y campos que intenten aportar Cargo/flags | Rechazo explícito antes de rustc; cero instalación/descarga por solicitud | R02,R03,R19 |
 | T20 | Helpers confiables de test agotan CPU, RAM, PIDs, temporal y salida | Controles efectivos; 422/504 según causa y eliminación del trabajo | R16,R20 |
-| T21 | Socket Podman inaccesible en API/job; imagen ausente o controlador no delegado | El runner aplica receta fija; indisponibilidad 503 sin relajar perfil | R20,R21 |
+| T21 | Sin sockets del motor ni montajes del host; worker/toolchain ausente o limpieza no confirmada | El supervisor aplica receta fija; indisponibilidad 503 sin sustituir el backend | R20,R21 |
 | T22 | Corpus común ANTLR/Rust con Unicode/CRLF y construcciones no admitidas | AST/rangos/soporte equivalentes dentro del subconjunto; diferencias externas documentadas | R01,R02,R22 |
-| T23 | Caída de API o runner durante análisis | Deadline externo y recolección de huérfanos; sin trabajos persistentes | R16,R20 |
+| T23 | Caída de API o runner durante análisis | Terminación del grupo de procesos y limpieza temporal; init y límite de parada del contenedor | R16,R20 |
 
 Los códigos E0382, E0499 y E0502 se comprobarán con fixtures concretos y versión fijada. El ejemplo E0597 investigado exige construcciones excluidas por la allowlist inicial; no se promete devolver ese error para ese programa en esta versión. No se compara todo el texto de error como una cadena invariable entre versiones de rustc.
 
@@ -67,7 +67,7 @@ Los códigos E0382, E0499 y E0502 se comprobarán con fixtures concretos y versi
 2. **Compilador:** fixtures válidos/erróneos confiables con toolchain fijada; verificar códigos y normalización.
 3. **Motor:** snapshots y eventos esperados revisados por humanos; invariantes de ownership, IDs, limpieza e inmutabilidad.
 4. **Contratos:** Serde y validación de campos/límites en Rust; JSON Schema generado con Schemars y validado con Ajv en web. Comprobar uniones, campos desconocidos y compatibilidad con los tipos TypeScript generados; el fixture documental también pasa.
-5. **Integración:** análisis real en Podman, timeout/cancelación por contenedor y runner no disponible. Usar helpers de test confiables para demostrar recursos y red; no exponerlos en rutas públicas ni en la imagen de producción.
+5. **Integración:** análisis real en la imagen única, timeout/cancelación del árbol de procesos y supervisor no disponible. Usar helpers de test confiables para demostrar recursos y ciclo de vida; no exponerlos en rutas públicas ni en la imagen de producción.
 6. **Navegador:** Playwright verifica editor, selección, posiciones, replay y ausencia de red al navegar.
 
 Los tests del motor no pueden usar como único oráculo otra función que reproduce su implementación. Las expectativas se derivan de reglas documentadas y ejemplos contrastados con rustc. Para comprobar stdout, se pueden ejecutar fixtures confiables en runner de test; stdout coincidente no prueba por sí solo la corrección de la memoria dibujada.
