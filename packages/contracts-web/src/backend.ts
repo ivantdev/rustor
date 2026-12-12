@@ -14,7 +14,7 @@ export type {
   Allocation, AllocationKind, AllocationState, AnalyzeRequest, AnalyzeResponse, AnalysisStage, ApiError,
   Binding, BindingState, Compiler, CompilerStatus, ContractTypes, ContractVersion, Edition, ErrorCode,
   ErrorResponse, ExecutionKind, Frame, HealthResponse, Loan, LoanState, Scope, Snapshot, Trace, TraceEvent, Value,
-  RuntimeState, RuntimeStack, RuntimeFrame, RuntimeLocal, RuntimeHeap, RuntimeValue,
+  RuntimeState, RuntimeStack, RuntimeFrame, RuntimeScope, RuntimeLocal, RuntimeHeap, RuntimeValue,
   RuntimeArray, RuntimeAllocationKind, RuntimePath, RuntimeSegment, RuntimePathPart,
 } from '../generated/types.js';
 export type { RelatedInformation as RelatedDiagnostic } from './generated/language.js';
@@ -44,7 +44,7 @@ function diagnosticWithin(diagnostic: Diagnostic, source: string): boolean {
   return spanWithin(diagnostic.span, source) && diagnostic.related.every(({ span }) => spanWithin(span, source));
 }
 
-function jsonShapeWithinBudget(value: unknown, maximumDepth = 128, maximumNodes = 500_000) {
+function jsonShapeWithinBudget(value: unknown, maximumDepth = 128, maximumNodes = 8_000_000) {
   const pending: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
   const visited = new WeakSet<object>();
   let count = 0;
@@ -115,8 +115,16 @@ function runtimeWithinLimits(runtime: RuntimeState, source: string, stdin: strin
   for (const frame of frames) {
     if (!frame.id || frameIds.has(frame.id) || !frame.name || !spanWithin(frame.location, source)) return false;
     frameIds.add(frame.id);
+    const scopes = new Set<string>();
+    if ((frame.scopes?.length ?? 0) > 128) return false;
+    for (const scope of frame.scopes ?? []) {
+      if (!scope.id || !scope.name || scopes.has(scope.id) || !spanWithin(scope.span, source)
+        || (scope.parentId != null && !scopes.has(scope.parentId))) return false;
+      scopes.add(scope.id);
+    }
     const names = new Set<string>();
     for (const local of frame.locals) {
+      if (local.scopeId != null && !scopes.has(local.scopeId)) return false;
       if (!local.name || names.has(local.id ?? local.name) || !runtimeValueTreeValid(runtime, local.value)) return false;
       names.add(local.id ?? local.name);
     }
@@ -173,7 +181,7 @@ class TraceHistory {
     for (const scope of scopes.values()) {
       if (!scope.active) continue;
       const parent = scope.parentId === null ? null : scopes.get(scope.parentId);
-      if (!frames.has(scope.frameId) || (scope.parentId !== null
+      if (!frames.has(scope.frameId) || (scope.parentId != null
         && (!parent?.active || parent.id === scope.id || parent.frameId !== scope.frameId))) return false;
     }
     for (const binding of bindings.values()) {

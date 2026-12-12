@@ -65,7 +65,6 @@ export function Playback({
         />
       </label>
       <output className={styles.message}>{message}</output>
-      <span className={styles.local}>{disabled ? 'Pendiente de análisis' : 'Replay local'}</span>
     </footer>
   );
 }

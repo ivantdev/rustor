@@ -1,0 +1,28 @@
+.menu {
+  position: fixed;
+  inset: auto;
+  top: var(--menu-top, 48px);
+  right: var(--menu-right, 16px);
+  bottom: var(--menu-bottom, auto);
+  max-block-size: min(360px, var(--menu-space, calc(100dvh - 64px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  z-index: 30;
+  padding: 8px;
+  width: min(244px, calc(100vw - 16px));
+  color: var(--text);
+  background: var(--surface-high);
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #080b1260;
+}
+.menu[hidden] {
+  display: none;
+}
+.menu button {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  margin-block: 4px;
+}

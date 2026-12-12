@@ -123,7 +123,14 @@ pub struct HealthResponse {
     #[serde(deserialize_with = "crate::required_nullable")]
     pub compiler_version: Option<String>,
     pub runner_available: bool,
-    pub podman_profile_verified: bool,
+    pub execution_ready: bool,
+    pub execution_mode: ExecutionMode,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionMode {
+    SupervisedProcesses,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]

@@ -21,9 +21,6 @@
 !packages/contracts-web/**
 !packages/language-web/
 !packages/language-web/**
-!infra/
-!infra/containers/
-!infra/containers/Caddyfile
 **/node_modules
 **/dist
 **/coverage

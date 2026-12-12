@@ -21,4 +21,6 @@ agruparon pasos por instrucciones HIR y corrigieron las identidades de locales,
 movimientos parciales, campos de tamaño cero y enteros de 128 bits. Los nombres
 String/Vec de usuarios no se confunden con los tipos incorporados del compilador.
 La inspección usa el modo de lectura del observador upstream; el sandbox de seguridad
-es el job Podman, no Miri. La toolchain está fijada por el manifiesto local.
+es el contenedor único y su job supervisado, no Miri. La toolchain está fijada por el manifiesto local.
+
+Correcciones del 12 de diciembre: registro de asignaciones previo al recorrido para grafos cíclicos y aliases, punteros vacíos sin procedencia, layouts/elementos de tamaño dinámico y consumo del contexto de colección únicamente para su buffer. El cálculo incremental de bytes conserva el tamaño del último snapshot para no volver a serializarlo en reemplazos consecutivos. Se documenta el stop de panic de la toolchain fijada sin exponerlo como un error de puntero del observador.

@@ -187,6 +187,31 @@ impl crate::trace::RuntimeState {
             if frame.location.is_some_and(|s| !source.is_valid_span(s)) {
                 return Err(ContractError::Invalid("rango de frame MIR"));
             }
+            let mut scope_ids = HashSet::new();
+            if frame.scopes.len() > 128 {
+                return Err(ContractError::Limit("ámbitos MIR"));
+            }
+            for scope in &frame.scopes {
+                if scope.id.is_empty()
+                    || scope.name.is_empty()
+                    || !source.is_valid_span(scope.span)
+                    || scope
+                        .parent_id
+                        .as_ref()
+                        .is_some_and(|id| !scope_ids.contains(id))
+                    || !scope_ids.insert(scope.id.clone())
+                {
+                    return Err(ContractError::Invalid("ámbitos MIR"));
+                }
+            }
+            if frame.locals.iter().any(|local| {
+                local
+                    .scope_id
+                    .as_ref()
+                    .is_some_and(|id| !scope_ids.contains(id))
+            }) {
+                return Err(ContractError::Invalid("ámbito de local MIR"));
+            }
             pending.extend(frame.locals.iter().map(|local| (&local.value, 0)));
         }
         let mut count = 0;

@@ -5,7 +5,7 @@ import { parseTrace } from '@/features/trace/validation';
 import borrow from '@/fixtures/borrow.json';
 import move from '@/fixtures/move.json';
 
-import { bindingExplanation, bindingFields, entityHistory } from './presentation';
+import { allocationExplanation, bindingExplanation, bindingFields } from './presentation';
 
 describe('educational memory presentation', () => {
   it('counts UTF-8 bytes without inventing capacity or a physical address', async () => {
@@ -35,23 +35,14 @@ describe('educational memory presentation', () => {
     const reference = step.bindings.find((binding) => binding.name === 'r')!;
     expect(reference.state).toBe('live');
     expect(bindingExplanation(reference, step)).toContain('no destruye');
-    expect(
-      entityHistory(trace, reference.id).map(({ index, event }) => [index, event.kind]),
-    ).toContainEqual([3, 'borrow_end']);
   });
 
-  it('links heap history to creation, ownership transfer and release without new events', async () => {
+  it('explains a released allocation without exposing its old content', async () => {
     const trace = await parseTrace(move);
-    const history = entityHistory(trace, 'heap:1');
-    expect(history.map(({ index, event }) => [index, event.kind])).toEqual([
-      [1, 'declare'],
-      [2, 'move'],
-      [3, 'drop'],
-      [3, 'free'],
-    ]);
-    expect(
-      history.every(({ index, event }) => trace.snapshots[index]!.events.includes(event)),
-    ).toBe(true);
+    const step = trace.snapshots[3]!;
+    const allocation = step.heap[0]!;
+    expect(allocation.content).toBeNull();
+    expect(allocationExplanation(allocation, step)).toContain('se liberó');
   });
 });
 

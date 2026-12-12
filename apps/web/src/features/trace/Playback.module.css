@@ -1,44 +1,45 @@
 .playback {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 6px 16px;
-  min-height: 48px;
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
   background: var(--surface);
 }
 .controls {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
+}
+.controls button {
+  min-width: 32px;
+  min-height: 32px;
+  width: 32px;
+  height: 32px;
 }
 .slider {
   display: flex;
-  gap: 12px;
   align-items: center;
-  font-size: 11px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 8px;
   color: var(--text-muted);
+  font-size: 13px;
+  order: -1;
 }
 .slider strong {
-  font: 11px var(--font-code);
   color: var(--text);
+  margin-inline-start: auto;
+  font: 13px var(--font-code);
 }
 .slider input {
-  min-width: 64px;
-  width: clamp(64px, 12vw, 180px);
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
   accent-color: var(--primary);
+  height: 8px;
+  margin: 2px 0;
 }
 .message {
-  flex: 1;
-  min-width: 160px;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--text-muted);
-  margin: 0;
-}
-.local {
-  color: var(--turquoise);
-  font-size: 11px;
 }

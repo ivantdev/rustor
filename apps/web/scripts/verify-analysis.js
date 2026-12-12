@@ -4,6 +4,7 @@ async (page) => {
   const assert = (condition, label) => { if (!condition) throw new Error(label); checks.push(label); };
   const exportTrace = async () => {
     const pending = page.waitForEvent('download');
+    if (!await page.getByRole('button', { name: 'Exportar traza JSON' }).isVisible()) await page.locator('button[aria-label="Más opciones"]').click();
     await page.getByRole('button', { name: 'Exportar traza JSON' }).click();
     const download = await pending;
     let contents = '';
@@ -13,6 +14,7 @@ async (page) => {
   await page.goto('http://127.0.0.1:4173');
   await page.locator('.react-flow').waitFor();
   const pendingDownload = page.waitForEvent('download');
+  if (!await page.getByRole('button', { name: 'Exportar traza JSON' }).isVisible()) await page.locator('button[aria-label="Más opciones"]').click();
   await page.getByRole('button', { name: 'Exportar traza JSON' }).click();
   const download = await pendingDownload;
   let text = '';
@@ -25,13 +27,15 @@ async (page) => {
   await page.getByRole('status').filter({ hasText: 'no cumple el contrato' }).waitFor();
   assert(await slider.inputValue() === '2', 'invalid import preserves cursor and previous trace');
   const inputText = 'primero\r\ná\r\n';
-  const pasteExact = async value => stdin.evaluate((element, text) => {
+  const pasteExact = async value => {
+    await page.getByRole('tab', { name: 'Input', exact: true }).click();
+    return stdin.evaluate((element, text) => {
     element.focus();
     element.select();
     const clipboard = new DataTransfer();
     clipboard.setData('text/plain', text);
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }));
-  }, value);
+  }, value); };
   await pasteExact(inputText);
   const stdinHash = async value => page.evaluate(async value => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -60,7 +64,7 @@ async (page) => {
   const editor = page.getByRole('textbox', { name: 'Código Rust' });
   await editor.fill('fn main() { let edited = 2; }');
   await pasteExact('cambio\r\n');
-  assert(await slider.isDisabled(), 'editing either source or stdin suspends old replay');
+  assert(await slider.isEnabled(), 'editing either source or stdin preserves old replay');
   await page.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
   assert((await editor.innerText()).includes('let s2') && (await exportTrace()).stdin === inputText, 'restore recovers source and the exact analyzed stdin');
 
@@ -74,8 +78,8 @@ async (page) => {
   await page.getByRole('status').filter({ hasText: 'cambió stdin' }).waitFor();
   release();
   assert(await page.getByRole('button', { name: 'Analizar', exact: true }).isVisible(), 'editing cancels request and ends loading');
-  assert((await editor.innerText()).includes('let s2') && await stdin.inputValue() === 'nuevo stdin\n' && await slider.isDisabled(), 'editing stdin retains the edit and suspends stale replay');
-  assert(await page.locator('.react-flow').count() === 0, 'old memory is not displayed as the edited program');
+  assert((await editor.innerText()).includes('let s2') && await stdin.inputValue() === 'nuevo stdin\n' && await slider.isEnabled(), 'editing stdin retains the edit and preserves previous replay');
+  assert(await page.locator('.react-flow').count() === 1 && await page.getByText('Resultado anterior', { exact: true }).isVisible(), 'old memory remains visible and is identified as the previous analysis');
   await page.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
   assert((await editor.innerText()).includes('let s2') && await slider.isEnabled(), 'restoring the analyzed source and input recovers replay');
   await page.unroute('**/api/v1/analyze');
@@ -100,10 +104,7 @@ async (page) => {
   await slider.fill('2');
   assert((await page.locator('.cm-step').innerText()) === 'let s2 = s1;', 'UTF-16 highlight matches CRLF and astral Unicode source');
   await page.screenshot({ path: 'output/playwright/unicode-source.png' });
-  await page.getByText('Validación local (ANTLR)', { exact: true }).click();
-  await page.getByText('Revisión sintáctica local completada para el borrador.').waitFor();
-  await page.getByText('AST normalizado', { exact: true }).click();
-  assert(JSON.parse(await page.locator('details details pre').textContent()).id === 'node:0', 'real Worker returns a normalized AST');
+  assert(await page.locator('.cm-local-diagnostic').evaluateAll(elements => elements.every(element => element.title.includes('unused variable'))), 'valid Unicode/CRLF source retains only the imported compiler warning');
 
   const invalidSource = '// á 😀\r\nfn main() { let n = @; }\r\n';
   const invalidDraft = {
@@ -114,12 +115,10 @@ async (page) => {
     name: 'unicode-draft.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalidDraft)),
   });
   await page.getByRole('status').filter({ hasText: 'Traza importada y validada.' }).waitFor();
-  const start = invalidSource.indexOf('@');
-  await page.getByText(`Rango UTF-16 [${start}, ${start + 1})`).first().waitFor();
   await page.locator('.cm-local-diagnostic').filter({ hasText: '@' }).first().waitFor();
   assert(await page.getByRole('textbox', { name: 'Código Rust' }).count() === 1, 'one editable field shows local UTF-16 diagnostics with CRLF');
   await editor.fill('fn main() { let n = 2; }');
-  await page.getByText('Revisión sintáctica local completada para el borrador.').waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('.cm-local-diagnostic').length === 0);
   assert(await page.locator('.cm-local-diagnostic').count() === 0, 'revised draft clears the earlier local diagnostic');
   await page.unroute('**/api/v1/analyze');
   return checks;

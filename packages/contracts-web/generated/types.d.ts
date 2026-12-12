@@ -11,6 +11,7 @@ export type ErrorCode =
   | "analysis_timeout"
   | "internal_error";
 export type ContractVersion = "0.1" | "0.2";
+export type ExecutionMode = "supervised_processes";
 export type AnalyzeResponse =
   | {
       clientRevision: number;
@@ -291,9 +292,10 @@ export interface HealthResponse {
   backendParserRevision: string | null;
   compilerVersion: string | null;
   contractVersion: ContractVersion;
+  executionMode: ExecutionMode;
+  executionReady: boolean;
   grammarRevision: string | null;
   modelVersion: string | null;
-  podmanProfileVerified: boolean;
   runnerAvailable: boolean;
   serviceVersion: string;
 }
@@ -388,12 +390,20 @@ export interface RuntimeFrame {
   locals: RuntimeLocal[];
   location: Span | null;
   name: string;
+  scopes?: RuntimeScope[];
 }
 export interface RuntimeLocal {
   id?: string | null;
   moved_paths: RuntimePathPart[][];
   name: string;
+  scopeId?: string | null;
   value: RuntimeValue;
+}
+export interface RuntimeScope {
+  id: string;
+  name: string;
+  parentId: string | null;
+  span: Span;
 }
 export interface Scope {
   active: boolean;

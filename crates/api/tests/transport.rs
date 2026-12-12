@@ -425,17 +425,13 @@ async fn http_queue_expiration_returns_retry_after() {
     timeout(Duration::from_secs(2), server.runtime.started.notified())
         .await
         .unwrap();
-    let second = send_request(server.addr, "POST", "/api/v1/analyze", &body).await;
-    timeout(Duration::from_secs(2), server.runtime.started.notified())
-        .await
-        .unwrap();
     let (status, headers, result) = exchange(server.addr, "POST", "/api/v1/analyze", &body).await;
     assert_eq!(status, 429);
     assert!(headers
         .lines()
         .any(|header| header.eq_ignore_ascii_case("retry-after: 2")));
     assert_eq!(result["error"]["code"], "busy");
-    drop((first, second));
+    drop(first);
     server.finish().await;
 }
 
@@ -461,7 +457,7 @@ async fn translates_service_failures_and_reports_unverified_profile() {
         if matches!(mode, Mode::NotReady) {
             let (status, _, health) = exchange(server.addr, "GET", "/api/v1/health", &[]).await;
             assert_eq!(status, 503);
-            assert_eq!(health["podmanProfileVerified"], false);
+            assert_eq!(health["executionReady"], false);
             assert_eq!(server.runtime.jobs.load(Ordering::Relaxed), 0);
         }
         server.finish().await;

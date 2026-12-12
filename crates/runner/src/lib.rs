@@ -1,6 +1,6 @@
-pub mod podman;
 mod process;
 mod socket;
+pub mod supervised;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -132,8 +132,7 @@ impl<R: Runtime> Supervisor<R> {
                 status.cleaning.remove(&id);
             }
         }
-        // Each worker rechecks its effective profile. Do not occupy all job slots
-        // with another probe while a verified host/image remains available.
+        // Keep capacity available after the real worker/toolchain startup probe.
         if !startup && self.current_profile().await.is_some() {
             return;
         }
@@ -258,9 +257,7 @@ async fn connection<R: Runtime>(
     let received = Instant::now();
     let (request, wait) = match request {
         Request::Health => {
-            // Maintenance checks host/image availability. Each job also verifies its
-            // actual controls before accepting source. Health must not queue Podman
-            // commands behind active container storage operations.
+            // Health reads cached readiness without consuming an analysis slot.
             let profile = state.profile();
             bounded_send(&mut stream, Reply::Health { profile }).await;
             return;

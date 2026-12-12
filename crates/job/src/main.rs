@@ -29,8 +29,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    let mut config = CompilerConfig::new(rustc, "/work");
-    config.environment.push(("TMPDIR".into(), "/work".into()));
+    let work = std::env::current_dir()?;
+    use rustix::process::{setrlimit, Resource, Rlimit};
+    for (resource, maximum) in [
+        (Resource::Core, 0),
+        (Resource::Cpu, rustor_contracts::limits::JOB_TIME.as_secs()),
+        (Resource::Fsize, rustor_contracts::limits::JOB_FILE_BYTES),
+        (
+            Resource::Nofile,
+            rustor_contracts::limits::JOB_FILE_DESCRIPTORS,
+        ),
+    ] {
+        setrlimit(
+            resource,
+            Rlimit {
+                current: Some(maximum),
+                maximum: Some(maximum),
+            },
+        )?;
+    }
+    let mut config = CompilerConfig::new(rustc, &work);
+    config
+        .environment
+        .push(("TMPDIR".into(), work.into_os_string()));
     let job = Job {
         grammar_revision: GRAMMAR_REVISION.into(),
         language: SynLanguage,

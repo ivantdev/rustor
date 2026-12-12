@@ -29,7 +29,8 @@ async function readBounded(response: Response): Promise<unknown> {
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 9 * 1024 * 1024) throw new Error('La respuesta supera 9 MiB.');
+      if (bytes > limits.responseBytes)
+        throw new Error(`La respuesta supera ${limits.responseBytes / 1024 / 1024} MiB.`);
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode()) as unknown;

@@ -37,8 +37,6 @@ pub struct MPath {
     parts: Vec<MPathSegment>,
 }
 
-const ABBREV_MAX: u64 = 12;
-
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 #[serde(tag = "type", content = "value")]
 pub enum Abbreviated<T> {
@@ -51,16 +49,11 @@ impl<T> Abbreviated<T> {
         n: u64,
         mut mk: impl FnMut(u64) -> InterpResult<'tcx, T>,
     ) -> InterpResult<'tcx, Self> {
-        if n <= ABBREV_MAX {
-            let elts = (0..n).map(mk).collect::<InterpResult<'_, Vec<_>>>()?;
-            interp_ok(Abbreviated::All(elts))
-        } else {
-            let initial = (0..ABBREV_MAX - 1)
-                .map(&mut mk)
-                .collect::<InterpResult<'tcx, Vec<_>>>()?;
-            let last = mk(n - 1)?;
-            interp_ok(Abbreviated::Only(initial, Box::new(last)))
-        }
+        // Capture every element for local exploration. Each `mk` visit still
+        // consumes the existing 10_000-node observer budget; trace/time limits
+        // remain enforced by the evaluator. Never pretend a sample is complete.
+        let elts = (0..n).map(&mut mk).collect::<InterpResult<'_, Vec<_>>>()?;
+        interp_ok(Abbreviated::All(elts))
     }
 
     pub fn map<U>(self, f: impl Fn(T) -> U) -> Abbreviated<U> {
@@ -158,24 +151,31 @@ impl<'tcx> Reader<'_, 'tcx> {
     fn read_alloc(&mut self, base: miri::MPlaceTy<'tcx>) -> InterpResult<'tcx, MValue> {
         let el_ty = base.layout.ty;
         let stride = base.layout.size;
-        interp_ok(match self.heap_alloc_kinds.last() {
-            Some(HeapAllocKind::String { len }) => {
-                let array = self.read_array(base, stride, *len, el_ty)?;
-                let MValue::Array(values) = array else {
-                    unreachable!()
-                };
-                let chars = values.map(|el| {
-                    let MValue::Uint(c) = el else { unreachable!() };
-                    MValue::Char(c as usize)
-                });
-                MValue::Array(chars)
-            }
-            Some(HeapAllocKind::Vec { len, el_ty }) => {
-                let stride = el_ty.layout.size;
-                self.read_array(base, stride, *len, el_ty.ty)?
-            }
-            Some(HeapAllocKind::Box) | None => self.read(&OpTy::from(base))?,
-        })
+        // A collection's layout applies to its buffer, not to allocations
+        // owned by its elements (e.g. Vec<Rc<RefCell<Node>>>).
+        let kind = self.heap_alloc_kinds.pop();
+        let result = (|| {
+            interp_ok(match kind {
+                Some(HeapAllocKind::String { len }) => {
+                    let array = self.read_array(base, stride, len, el_ty)?;
+                    let MValue::Array(values) = array else {
+                        unreachable!()
+                    };
+                    MValue::Array(values.map(|el| {
+                        let MValue::Uint(c) = el else { unreachable!() };
+                        MValue::Char(c as usize)
+                    }))
+                }
+                Some(HeapAllocKind::Vec { len, el_ty }) => {
+                    self.read_array(base, el_ty.layout.size, len, el_ty.ty)?
+                }
+                Some(HeapAllocKind::Box) | None => self.read(&OpTy::from(base))?,
+            })
+        })();
+        if let Some(kind) = kind {
+            self.heap_alloc_kinds.push(kind);
+        }
+        result
     }
 
     /// Reads a pointer, registering the pointed data for later use.
@@ -183,10 +183,11 @@ impl<'tcx> Reader<'_, 'tcx> {
         log::trace!("reading pointer: {mplace:?}");
 
         // Determine the base allocation from the mplace's provenance
-        let (alloc_id, offset, _) = self
-            .ev
-            .ecx
-            .ptr_get_alloc_id(mplace.ptr(), mplace.layout().size.bytes() as i64)?;
+        // Empty collections, Weak::new and iterator sentinels can have a valid
+        // non-null pointer without backing storage. Observation must not dereference it.
+        let Ok((alloc_id, offset, _)) = self.ev.ecx.ptr_try_get_alloc_id(mplace.ptr(), 0) else {
+            return interp_ok(MValue::Unallocated { alloc_id: None });
+        };
         let alloc_info = self.ev.ecx.get_alloc_info(alloc_id);
 
         if matches!(alloc_info.kind, AllocKind::Dead) {
@@ -205,62 +206,85 @@ impl<'tcx> Reader<'_, 'tcx> {
             .contains_key(&alloc_id);
 
         if !alloc_discovered {
-            // If we haven't seen this allocation, then use `postprocess` to convert
-            // the raw memory value into an understandable MValue.
-            let mvalue = self.read_alloc(mplace.clone())?;
-
-            // Get the kind of memory we're looking at (either stack or heap)
-            // from the allocation metadata.
-            let (memory_kind, _) = self
-                .ev
-                .ecx
-                .memory
-                .alloc_map()
-                .get(alloc_id)
-                .unwrap_or_else(|| panic!("Missing memory allocation for alloc: {alloc_id:?}"));
-
-            // Generate a corresponding `MMemorySegment` that locates the base allocation,
-            // and a `TyAndLayout` that describes the allocation's entire layout.
+            // Compiler globals and function pointers are not dynamic heap objects.
+            // They may not be materialized in alloc_map at all.
+            let Some((memory_kind, _)) = self.ev.ecx.memory.alloc_map().get(alloc_id) else {
+                return interp_ok(MValue::Unallocated {
+                    alloc_id: Some(self.ev.remap_alloc_id(alloc_id)),
+                });
+            };
             let mut memory_map = self.ev.memory_map.borrow_mut();
-            let (segment, layout) = match memory_kind {
+            let (segment, layout, heap_index) = match memory_kind {
                 MemoryKind::Stack => {
-                    // Look up the stack layout in `MemoryMap::stack_slots` which are generated
-                    // in `VisEvaluator::build_heap`.
-                    let (frame, local, layout) = match memory_map.stack_slots.get(&alloc_id) {
-                        Some(t) => t.clone(),
-                        None => {
-                            drop(memory_map);
-                            return interp_ok(MValue::Unallocated {
-                                alloc_id: Some(self.ev.remap_alloc_id(alloc_id)),
-                            });
-                        }
+                    let Some((frame, local, layout)) =
+                        memory_map.stack_slots.get(&alloc_id).cloned()
+                    else {
+                        drop(memory_map);
+                        return interp_ok(MValue::Unallocated {
+                            alloc_id: Some(self.ev.remap_alloc_id(alloc_id)),
+                        });
                     };
-                    (MMemorySegment::Stack { frame, local }, layout)
+                    (MMemorySegment::Stack { frame, local }, layout, None)
                 }
                 MemoryKind::Machine(..) => {
-                    // Add this value to the heap, assuming that the layout is the same as `mplace`.
-                    //
-                    // NOTE: this assumes that a heap value is always first reached via its owner,
-                    // versus a reference to e.g. a portion of the heap data. Haven't verified whether
-                    // that property always holds.
                     let index = memory_map.heap.locations.len();
-                    memory_map.heap.locations.push(mvalue);
+                    memory_map
+                        .heap
+                        .locations
+                        .push(MValue::Unallocated { alloc_id: None });
                     memory_map
                         .heap
                         .ids
                         .push(format!("heap:{}", alloc_id.0.get()));
-
                     let layout = match self.heap_alloc_kinds.last() {
                         Some(HeapAllocKind::Vec { el_ty, .. }) => *el_ty,
                         _ => mplace.layout,
                     };
-
-                    (MMemorySegment::Heap { index }, layout)
+                    (MMemorySegment::Heap { index }, layout, Some(index))
                 }
-                _ => unimplemented!(),
+                _ => {
+                    drop(memory_map);
+                    return interp_ok(MValue::Unallocated {
+                        alloc_id: Some(self.ev.remap_alloc_id(alloc_id)),
+                    });
+                }
             };
-
+            // Register before following children: Rc/Weak graphs can point back
+            // into the allocation currently being observed. Release the map borrow
+            // across recursion, then fill the reserved slot exactly once.
             memory_map.place_to_loc.insert(alloc_id, (segment, layout));
+            drop(memory_map);
+            if let Some(index) = heap_index {
+                // A leaked string may first be reached through an exhausted
+                // iterator's zero-length tail. Capture its backing allocation,
+                // rather than treating that first view as the entire buffer.
+                let value = if self.heap_alloc_kinds.is_empty()
+                    && matches!(mplace.layout.ty.kind(), TyKind::Str | TyKind::Slice(_))
+                {
+                    let element = match mplace.layout.ty.kind() {
+                        TyKind::Slice(element) => *element,
+                        _ => self.ev.ecx.tcx.types.u8,
+                    };
+                    let layout = self.ev.ecx.layout_of(element)?;
+                    let stride = layout.size;
+                    let start = mplace
+                        .ptr()
+                        .wrapping_signed_offset(-(offset.bytes() as i64), &self.ev.ecx);
+                    let base = self.ev.ecx.ptr_to_mplace(start.into(), layout);
+                    let len = if stride.bytes() == 0 {
+                        match mplace.meta() {
+                            MemPlaceMeta::Meta(len) => len.to_u64()?,
+                            _ => 0,
+                        }
+                    } else {
+                        alloc_info.size.bytes() / stride.bytes()
+                    };
+                    self.read_array(base, stride, len, element)?
+                } else {
+                    self.read_alloc(mplace.clone())?
+                };
+                self.ev.memory_map.borrow_mut().heap.locations[index] = value;
+            }
         }
 
         let (segment, alloc_layout) = self.ev.memory_map.borrow().place_to_loc[&alloc_id].clone();
@@ -495,9 +519,18 @@ impl<'tcx> Reader<'_, 'tcx> {
                 self.read_array(base, *stride, *count, *el_ty)?
             }
 
-            TyKind::Str => {
-                let mplace = op.assert_mem_place();
-                self.read_pointer(mplace)?
+            TyKind::Str | TyKind::Slice(_) => {
+                let base = op.assert_mem_place();
+                let MemPlaceMeta::Meta(length) = base.meta() else {
+                    unreachable!()
+                };
+                let len = length.to_u64()?;
+                let el_ty = match op.layout.ty.kind() {
+                    TyKind::Slice(el_ty) => *el_ty,
+                    _ => tcx.types.u8,
+                };
+                let stride = ecx.layout_of(el_ty)?.size;
+                self.read_array(base, stride, len, el_ty)?
             }
 
             TyKind::FnPtr(..) => {

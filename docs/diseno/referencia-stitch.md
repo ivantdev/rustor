@@ -1,6 +1,15 @@
 # Referencia visual de Rustor
 
-El diseño vigente es [Rustor en Stitch](https://stitch.google.com/projects/7711864154880023892), indicado por Iván el 6 de diciembre de 2026. Sustituye como referencia de composición al [proyecto inicial](https://stitch.google.com/projects/7415755141352635231). El archivo [DESIGN.md](../../DESIGN.md) es una copia íntegra del Markdown del sistema de diseño almacenado en ese proyecto; no es una reconstrucción a partir de capturas.
+## Actualización del 11 de diciembre de 2026
+
+Referencia vigente por petición de Iván: [Stitch 6887810562928886048](https://stitch.google.com/projects/6887810562928886048). Proyecto y HTML de ambos nodos obtenidos mediante MCP (`get_project`, `get_screen`, `download_file`): Memoria/árbol de scopes `node_3595663755327345674` y Lifetimes/timeline horizontal `node_10545400300822445817`, 1440 × 1024. El MCP no ofrece captura individual. Los HTML mantienen las familias y paleta de DESIGN.md.
+
+La nueva referencia sustituye las tres columnas anteriores por editor redimensionable y canvas amplio; playback en el editor; tablas Ámbitos/Stack/Heap móviles y plegables por separado; detalles de campos desplegables; enlaces dirigidos entre filas que cambian de lado y se agrupan en cabeceras al plegar; panel inferior redimensionable con Consola/Diagnósticos/Input; timeline horizontal con ventana y cabezal. Se conservan importación/exportación y opciones de movimiento dentro de un menú secundario. Los ojos de las cabeceras siguen el puntero y sustituyen el agarre al plegar, como ajuste explícito de Iván. No representan datos de la traza. Corrección del 12 de diciembre: curvas cúbicas de 1,8 px sin texto visible, puertos por fila y cabecera, contornos continuos, editor hasta el 50 % y carriles continuos de seis pasos en Lifetimes.
+
+Adaptaciones: no se inventan direcciones, capacidad, permisos ni hilos. Los lifetimes del núcleo se basan en bindings y préstamos registrados; MIR solo permite mostrar presencia y punteros observados. Se conservan foco visible y acceso por teclado; Vista textual se retiró por petición explícita de Iván. El estado visual no modifica las trazas. Las secciones siguientes conservan la procedencia de las referencias anteriores, que ya no rigen la composición.
+
+
+El diseño anterior es [Rustor en Stitch](https://stitch.google.com/projects/7711864154880023892), indicado por Iván el 6 de diciembre de 2026. Sustituye como referencia de composición al [proyecto inicial](https://stitch.google.com/projects/7415755141352635231). El archivo [DESIGN.md](../../DESIGN.md) es una copia íntegra del Markdown del sistema de diseño almacenado en ese proyecto; no es una reconstrucción a partir de capturas.
 
 ## Procedencia de la extracción original
 
@@ -21,7 +30,11 @@ Se consultaron los metadatos de estas cuatro pantallas de escritorio, todas de `
 
 El HTML descargado de la pantalla Memoria confirma la paleta, los radios, el espaciado y las familias tipográficas declaradas. No se ha incorporado ese HTML como código del producto. El MCP no entregó archivos de captura individuales para estas pantallas; la miniatura general del proyecto no sustituye una revisión visual de cada pantalla. El documento declara una referencia de `1440 × 900`, distinta del tamaño informado para las pantallas; ambas medidas son referencias de composición, no dimensiones obligatorias del navegador.
 
-## Referencia vigente y aplicación
+## Continuidad y legibilidad — 12 de diciembre
+
+Por indicación de Iván, el canvas y la consola permanecen al modificar el código; un aviso «Resultado anterior» los separa del borrador y no se muestran rangos antiguos en el editor. Se conserva la distribución al recargar, junto con el borrador, stdin y la última traza validada. El botón de limpiar permite Deshacer. Se amplían textos de estado y reproducción a 12–13 px y separaciones de 12–16 px, manteniendo familias y paleta; se elimina «Replay local» y se evitan avisos repetidos. El menú secundario usa Popover con cierre exterior/Escape y fallback ligero; la ayuda usa dos esquemas HTML/CSS sin recursos generados. [Evidencia de continuidad](../calidad/continuidad-workspace.md).
+
+## Referencia del 6 de diciembre y aplicación histórica
 
 El 6 de diciembre de 2026 se consultó por MCP `projects/7711864154880023892`: pantallas, sistema de diseño y HTML de Memoria (`node_14352969733504090524`) y Vista textual (`node_5326939923186837498`). Los nombres de algunos metadatos conservan `Vec`, pero el HTML vigente de Memoria representa `String`. El campo `designMd` es idéntico al archivo local: `DESIGN.md` se conserva íntegro. No hubo capturas individuales disponibles en el MCP; se renderizó el HTML descargado en Chromium a 1440 × 1024 para contrastar la composición. La [revisión de UI/UX](../calidad/revision-ui-ux.md) registra esa comparación y las capturas de implementación.
 

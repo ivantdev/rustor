@@ -1,6 +1,7 @@
 import type {
   RuntimePath,
   RuntimePathPart,
+  RuntimeScope,
   RuntimeState,
   RuntimeValue,
   Snapshot,
@@ -16,6 +17,7 @@ export type RuntimeItem = {
   frameIndex?: number;
   frameId?: string;
   frameName?: string;
+  scopeId?: string;
   moved: boolean;
   movedPaths?: RuntimePathPart[][];
   parts: RuntimePathPart[];
@@ -27,6 +29,7 @@ export type RuntimeFrameItem = {
   name: string;
   location: Snapshot['span'];
   localIds: string[];
+  scopes: RuntimeScope[];
 };
 
 export function runtimeFrameId(frameId: string) {
@@ -98,7 +101,7 @@ export function runtimeValueChildren(value: RuntimeValue): ValueChild[] {
           part: { type: 'Index', value: index },
           value: child,
         })),
-        { label: 'elementos restantes · resumen', part: null, value: summary },
+        { label: 'último elemento capturado', part: null, value: summary },
       ];
     }
     case 'Bool':
@@ -132,7 +135,7 @@ function rootDescription(value: RuntimeValue) {
     case 'Array':
       return value.value.type === 'All'
         ? `array · ${value.value.value.length} elementos registrados`
-        : `array · ${value.value.value[0].length} elementos y resumen`;
+        : `array · ${value.value.value[0].length} iniciales y último elemento`;
     case 'Adt': {
       const variant = value.value.variant ? `::${value.value.variant}` : '';
       const allocation = value.value.alloc_kind;
@@ -197,6 +200,7 @@ export function runtimeItems(runtime: RuntimeState): {
     name: frame.name,
     location: frame.location,
     localIds: frame.locals.map((local) => runtimeLocalId(frame.id, local.id ?? local.name)),
+    scopes: frame.scopes ?? [],
   }));
   const values: RuntimeItem[] = [];
   const addTree = (item: RuntimeItem) => {
@@ -239,6 +243,7 @@ export function runtimeItems(runtime: RuntimeState): {
         frameIndex,
         frameId: frame.id,
         frameName: frame.name,
+        scopeId: local.scopeId ?? undefined,
         moved: wasMoved(local.moved_paths, []),
         movedPaths: local.moved_paths,
         parts: [],

@@ -1,0 +1,138 @@
+// Playwright CLI: run-code --filename=apps/web/scripts/verify-workspace-continuity.js
+// Real single-container API. Resets only the isolated review browser's local workspace.
+async (page) => {
+  const checks = [], errors = [];
+  const assert = (value, label) => { if (!value) throw new Error(label); checks.push(label); };
+  page.on('pageerror', error => errors.push(error.message));
+  let calls = 0;
+  page.on('request', request => { if (request.url().includes('/api/v1/analyze')) calls++; });
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.goto('http://127.0.0.1:18088');
+  await page.locator('[data-canvas-ready="true"]').waitFor();
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise((resolve, reject) => { const r = indexedDB.deleteDatabase('rustor-workspace'); r.onsuccess = resolve; r.onerror = reject; });
+  });
+  await page.reload();
+  await page.locator('[data-canvas-ready="true"]').waitFor();
+  const editor = page.getByRole('textbox', { name: 'Código Rust', exact: true });
+  const slider = page.getByRole('slider', { name: 'Índice del paso' });
+  const options = page.getByRole('button', { name: 'Más opciones', exact: true });
+  const exportTrace = async () => {
+    await options.click();
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar traza JSON', exact: true }).click();
+    const download = await pending; let text = '';
+    for await (const chunk of await download.createReadStream()) text += chunk.toString();
+    return JSON.parse(text);
+  };
+  const viewport = () => page.locator('.react-flow__viewport').evaluate(el => getComputedStyle(el).transform);
+  const stackPosition = () => page.locator('.react-flow__node[data-id="stack"]').evaluate(el => el.style.transform);
+  const source = 'fn main() {\n    let s1 = String::from("hola");\n    let s2 = s1;\n    let mut vec = vec![0; 26];\n    vec[1] = 1234;\n}';
+  await editor.fill(source);
+  let response = page.waitForResponse(r => r.url().endsWith('/api/v1/analyze'));
+  await page.getByRole('button', { name: 'Analizar', exact: true }).click();
+  const result = await (await response).json();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).waitFor({ state: 'hidden' });
+  assert(result.outcome === 'trace', 'real API analyzes the supplied String/Vec program');
+  const populated = result.trace.snapshots.find(s => s.runtime?.heap.ids.length >= 2 && s.runtime.stack.frames.some(f => f.locals.some(l => l.name === 'vec')));
+  await slider.fill(String(populated?.index ?? 3));
+  const originalTrace = await exportTrace();
+  assert(originalTrace.source === source, 'export retains the exact analyzed source');
+  assert(!await page.getByRole('button', { name: 'Exportar traza JSON' }).isVisible(), 'menu closes after its action');
+  const resizeEditor = page.getByRole('separator', { name: 'Ancho del editor' });
+  await resizeEditor.focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  const width = await resizeEditor.getAttribute('aria-valuenow');
+  const resizeOutput = page.getByRole('separator', { name: 'Altura del panel de salida' });
+  await resizeOutput.focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+  const height = await resizeOutput.getAttribute('aria-valuenow');
+  const move = page.getByRole('button', { name: 'Mover Memoria Stack. Usa las flechas o abre los controles', exact: true });
+  await move.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');
+  const position = await stackPosition();
+  const vectorCard = page.locator('.react-flow__node').filter({ has: page.getByRole('heading', { name: /^Vec ·/ }) });
+  const vectorMove = vectorCard.getByRole('button', { name: /^Mover Vec.*controles$/ });
+  await vectorMove.focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
+  const vectorPosition = await vectorCard.evaluate(el => el.style.transform);
+  await vectorCard.getByRole('button', { name: /^Mostrar elementos de/ }).click();
+  await page.getByRole('button', { name: 'Recoger tabla de ámbitos', exact: true }).click();
+  const bounds = await page.locator('.react-flow').boundingBox();
+  await page.mouse.move(bounds.x + 30, bounds.y + bounds.height - 50);
+  await page.mouse.wheel(0, 35);
+  await page.waitForFunction(() => localStorage.getItem('rustor:workspace:v1:camera') !== null);
+  const camera = await viewport();
+  const cursor = await slider.inputValue();
+  const draft = source + '\n// Cambios pendientes 🦀';
+  const canvasHandle = await page.locator('.react-flow').elementHandle();
+  await editor.fill(draft);
+  assert(await canvasHandle.evaluate(el => el.isConnected), 'editing preserves the mounted canvas');
+  assert(await page.getByText('Resultado anterior', { exact: true }).isVisible(), 'stale canvas has an explicit Analyze-again notice');
+  assert(await slider.isEnabled() && await slider.inputValue() === cursor, 'previous analysis stays navigable at its existing step');
+  assert(await page.locator('.cm-current-step, .cm-step, .cm-invalid-binding').count() === 0, 'old source ranges are absent from edited code');
+  assert(JSON.stringify(await exportTrace()) === JSON.stringify(originalTrace), 'editing does not mutate the prior trace');
+  assert(await stackPosition() === position && await viewport() === camera, 'editing preserves card placement and camera');
+  await page.getByRole('tab', { name: 'Input', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Entrada estándar (stdin)' }).fill('Ada\n42\n');
+  // Wait for asynchronous trace persistence, then reload immediately after another edit.
+  await page.waitForFunction(async id => {
+    const db = await new Promise((resolve, reject) => { const r = indexedDB.open('rustor-workspace', 1); r.onsuccess = () => resolve(r.result); r.onerror = reject; });
+    try { return await new Promise(resolve => { const r = db.transaction('analysis').objectStore('analysis').get('latest'); r.onsuccess = () => resolve(r.result?.trace.traceId === id); }); } finally { db.close(); }
+  }, originalTrace.traceId);
+  await editor.press('End'); await editor.press(' ');
+  const expectedDraft = await editor.innerText();
+  const beforeReload = calls;
+  await page.reload();
+  await page.locator('[data-canvas-ready="true"]').waitFor();
+  assert(await editor.innerText() === expectedDraft, 'draft survives immediate reload including Unicode and trailing space');
+  assert(await resizeEditor.getAttribute('aria-valuenow') === width && await resizeOutput.getAttribute('aria-valuenow') === height, 'editor width and console height survive reload');
+  assert(await stackPosition() === position && await vectorCard.evaluate(el => el.style.transform) === vectorPosition, 'independent Stack and Heap card placement survives reload');
+  assert(await vectorCard.getByRole('button', { name: /^Ocultar elementos de/ }).isVisible(), 'expanded collection fields survive reload');
+  assert(await page.getByRole('button', { name: 'Expandir tabla de ámbitos', exact: true }).isVisible(), 'collapsed tables survive reload');
+  assert(await viewport() === camera && await slider.inputValue() === cursor, 'camera and playback cursor survive reload');
+  assert(await page.getByRole('textbox', { name: 'Entrada estándar (stdin)' }).inputValue() === 'Ada\n42\n', 'stdin and selected output tab survive reload');
+  assert(calls === beforeReload, 'reload restores data locally without executing Rust');
+  assert(JSON.stringify(await exportTrace()) === JSON.stringify(originalTrace), 'reload restores the complete validated trace, not a replacement example');
+  await page.getByRole('button', { name: 'Limpiar código', exact: true }).click();
+  assert((await editor.innerText()).trim() === '' && await page.getByRole('button', { name: 'Limpiar código' }).isDisabled(), 'clear empties the editor and disables itself');
+  assert(await page.locator('.react-flow').count() === 1, 'clearing keeps the previous canvas');
+  await editor.press('ControlOrMeta+z');
+  assert(await editor.innerText() === expectedDraft, 'one Undo restores the entire cleared document');
+  await page.getByRole('button', { name: 'Limpiar código', exact: true }).click();
+  await page.reload(); await editor.waitFor();
+  assert((await editor.innerText()).trim() === '', 'intentionally empty code remains empty after reload');
+  await page.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
+  assert((await exportTrace()).source === source && (await editor.innerText()).includes('let mut vec'), 'restore recovers analyzed code and stdin');
+  await options.click();
+  assert(await page.getByRole('button', { name: 'Importar traza JSON' }).isVisible(), 'ellipsis opens the options');
+  await page.getByRole('heading', { name: 'src/main.rs', exact: true }).click();
+  assert(!await page.getByRole('button', { name: 'Importar traza JSON' }).isVisible(), 'clicking outside dismisses options');
+  await options.click(); await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
+  assert(!await page.getByRole('button', { name: 'Importar traza JSON' }).isVisible() && await options.evaluate(el => el === document.activeElement), 'Escape dismisses options and returns focus');
+  assert(await page.getByText('Replay local', { exact: true }).count() === 0, 'Replay local is removed');
+  await page.getByRole('tab', { name: 'Consola', exact: true }).click();
+  await page.screenshot({ path: 'output/playwright/workspace-continuity.png' });
+  await page.getByRole('button', { name: 'Ayuda de Rustor' }).click();
+  assert(await page.getByRole('dialog').getByRole('heading', { name: 'Memoria', exact: true }).isVisible() && await page.getByRole('dialog').getByRole('heading', { name: 'Lifetimes', exact: true }).isVisible(), 'help presents compact sketches of both views');
+  await page.screenshot({ path: 'output/playwright/workspace-help.png' });
+  await page.route('**/__axe-check.js', route => route.fulfill({ path: 'apps/web/node_modules/axe-core/axe.min.js', contentType: 'text/javascript' }));
+  await page.addScriptTag({ url: '/__axe-check.js' }); await page.unroute('**/__axe-check.js');
+  const audit = async label => {
+    const violations = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21aa','wcag22aa'] } })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+    assert(!violations.length, label + ': ' + JSON.stringify(violations));
+  };
+  await audit('help accessibility');
+  await page.keyboard.press('Escape');
+  await audit('workspace accessibility');
+  await options.click(); await audit('options accessibility'); await page.keyboard.press('Escape');
+  await editor.fill('fn main() { let stale = 123; }');
+  await audit('previous-result accessibility');
+  await page.screenshot({ path: 'output/playwright/workspace-pending.png' });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no page-level horizontal overflow`);
+    await page.getByRole('button', { name: 'Ayuda de Rustor' }).click();
+    await audit(`${width}px help accessibility`);
+    await page.getByRole('button', { name: 'Entendido', exact: true }).click();
+  }
+  assert(errors.length === 0, 'no browser runtime errors: ' + errors.join(', '));
+  return { checks: checks.length, passed: checks };
+}

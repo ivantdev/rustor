@@ -12,6 +12,7 @@ async (page, fixtures) => {
   const slider=page.getByRole('slider',{name:'Índice del paso'});
   const exportTrace=async()=>{
     const pending=page.waitForEvent('download');
+    if (!await page.getByRole('button', { name: 'Exportar traza JSON' }).isVisible()) await page.locator('button[aria-label="Más opciones"]').click();
     await page.getByRole('button',{name:'Exportar traza JSON'}).click();
     let text='';for await(const chunk of await(await pending).createReadStream())text+=chunk.toString();
     return JSON.parse(text);
@@ -27,9 +28,6 @@ async (page, fixtures) => {
     return body.trace;
   };
   await editor.fill(fixtures.tree);
-  await page.getByText('Revisando el borrador…', {exact:true}).waitFor({state:'hidden'});
-  await page.locator('details').filter({has:page.getByText('Validación local (ANTLR)',{exact:true})}).locator('summary').first().click();
-  assert(!(await page.getByRole('main').innerText()).includes('unsupported_item'),'local validation does not reject struct or impl');
   const tree=await submit(fixtures.tree);
   assert(tree.modelVersion.startsWith('rustor-mir-'),'trace comes from MIR');
   assert(JSON.stringify(await exportTrace())===JSON.stringify(tree),'export exactly matches real MIR trace');
@@ -39,28 +37,29 @@ async (page, fixtures) => {
   await slider.fill(String(index));
   await page.locator('.react-flow__node').filter({hasText:'root'}).first().waitFor();
   assert(await page.locator('.react-flow__edge').count()>0,'observed pointer connections are visible');
-  await page.getByRole('tab',{name:/Vista textual/}).click();
-  await page.getByRole('table',{name:'Variables, campos y recursos observados'}).waitFor();
-  await page.getByRole('table').getByRole('button',{name:'main.root',exact:true}).click();
-  assert((await page.getByRole('complementary').filter({has:page.getByRole('heading',{name:'Inspector',exact:true})}).innerText()).includes('Node'),'inspector shows selected struct');
-  await page.getByRole('tab',{name:'Memoria',exact:true}).click();
+  assert(await page.locator('.react-flow__node').filter({ hasText: 'Node' }).count() > 0, 'memory tables show observed struct');
   await page.getByRole('button',{name:'Último paso',exact:true}).click();
+  await page.getByRole('tab',{name:'Consola',exact:true}).click();
   assert((await page.getByRole('tabpanel',{name:/Consola/}).innerText()).includes('Found 7: false'),'stdout reflects completed tree');
   assert(posts===before,'replay and inspection send no POST');
   await page.screenshot({path:'output/playwright/mir-tree.png',fullPage:true});
 
+  await page.getByRole('tab',{name:'Input',exact:true}).click();
   await input.fill('8\n3\n10\nsalir\n');
-  assert(await slider.isDisabled()&&await page.locator('.react-flow').count()===0,'editing stdin hides previous memory');
+  assert(!await slider.isDisabled()&&await page.locator('.react-flow').count()===1,'editing stdin preserves previous memory');
   const loop=await submit(fixtures.input);
   await page.getByRole('button',{name:'Último paso',exact:true}).click();
   assert(loop.snapshots.at(-1).stdout==='3 valores; suma 21\n','stdin loop has correct output');
   assert((await exportTrace()).stdin==='8\n3\n10\nsalir\n','export preserves execution input');
+  await page.getByRole('tab',{name:'Input',exact:true}).click();
   await input.fill('5\n');
   await page.getByRole('button',{name:'Restaurar análisis anterior',exact:true}).click();
   assert(await input.inputValue()==='8\n3\n10\nsalir\n','restore recovers source and input');
+  await page.getByRole('tab',{name:'Input',exact:true}).click();
   await input.fill('5\n');
   const changed=await submit(fixtures.input);
   assert(changed.stdinSha256!==loop.stdinSha256&&changed.snapshots.at(-1).stdout==='1 valores; suma 5\n','different stdin creates a different execution');
+  await page.getByRole('tab',{name:'Input',exact:true}).click();
   await input.fill('');
   await input.evaluate((element)=>{
     const clipboard=new DataTransfer();clipboard.setData('text/plain','8\r\n3\r\n10');

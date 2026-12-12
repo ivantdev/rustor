@@ -12,6 +12,8 @@ Fuentes actuales: [alcance](../../proyecto/contexto-y-alcance.md), [contratos](.
 
 El usuario confirmó que código y stdin preparado se enviarán juntos y encargó su implementación a Luna. El [plan de implementación](plan-implementacion.md) concreta fases, contrato 0.2, entrada de 16 KiB y S08-AC07–10. Esos cambios deben propagarse a las fuentes de contrato/operación antes de editar su implementación; no se amplían los demás presupuestos.
 
+Actualización del 12 de diciembre: captura completa de colecciones dentro de los [presupuestos existentes](../../arquitectura/operacion-backend.md#exploración-de-colecciones-12-de-diciembre-de-2026), para recorrer todos sus elementos en el explorador del heap. Se conserva lectura de trazas antiguas abreviadas.
+
 ## Comportamiento necesario para el árbol
 
 - `struct` definido libremente por el usuario con campos, construcción y acceso a campos; `impl`, funciones asociadas, métodos y `Self`. No existe una implementación especial para `Node`: tipos y operaciones se representan de forma general.
@@ -66,3 +68,9 @@ Referencias consultadas: [seguridad de WebAssembly](https://webassembly.org/docs
 | S08-AC07–10 | Código y stdin preparado, EOF, cambios de entrada y replay | Criterios adicionales y evidencia exigida en el plan enlazado: transporte exacto/límites, ejecución de lectura, correlación/restauración y limpieza independiente de la navegación. |
 
 Dependencias de cierre: L2 requiere viabilidad del componente y representación revisada; L3 requiere L2; L4 requiere L3 e infraestructura disponible. L1 puede avanzar independientemente. Ninguna fila se cierra únicamente por añadir esta spec.
+
+Actualización de presupuestos (12 de diciembre, petición de Iván): corregir primero el registro previo de asignaciones cíclicas, sentinelas vacíos y rutas de `str`/slices. El árbol `Rc<RefCell<Node>>` alcanza después el límite real `trace size` de 7 MiB al observar correctamente sus asignaciones. Ampliar la traza pública de 8 a 16 MiB, reserva MIR de 7 a 15 MiB y respuesta worker de 9 a 17 MiB, con consumidores y metadatos generados sincronizados. Se mantienen 2 s de modelo, 500 snapshots, 10 000 nodos, profundidad 64 y cuotas del contenedor. Evitar serializar nuevamente el snapshot anterior al contabilizar reemplazos del mismo paso. Comprobar programas del usuario, ciclos/aliases y recuperación tras límites; no ocultar valores ni fabricar un resultado parcial.
+
+La validación previa de forma JSON del navegador admite hasta 2 000 000 de nodos y profundidad 128 por documento; conserva los controles por valor y destino de puntero. El árbol real contiene 771 579 nodos JSON en su envelope, de modo que el guard anterior de 500 000 rechazaba una traza aceptada por el backend. Este guard independiente se amplía junto con el presupuesto de bytes, sin saltarse validación de esquema, hashes o semántica.
+
+Actualización pedida por Iván (12 de diciembre): traza pública 64 MiB, captura MIR 63 MiB, respuesta 65 MiB; guard previo JSON web 8 millones de nodos. Permanecen los demás presupuestos. Capturar las asignaciones alcanzadas mediante slices aunque la primera vista del iterador esté vacía y conservar offsets/rangos. Añadir metadatos opcionales de ámbitos léxicos por frame (`scopes`, con id, padre, etiqueta y rango), y `scopeId` opcional en locales; las trazas antiguas permanecen válidas. Los ámbitos se basan en rangos HIR/MIR y se agrupan bajo su invocación, sin confundir ámbitos con frames ni afirmar regiones NLL. Validadores y esquemas deben concordar.

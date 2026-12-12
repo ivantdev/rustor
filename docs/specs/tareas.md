@@ -1,5 +1,21 @@
 # Tablero de tareas
 
+## Reserva C — controles de navegación y espacios, 12 de diciembre de 2026
+
+Codex reserva el canvas, su hook de rueda, el editor y sus estilos, los recorridos de navegador y documentación S06. Encargo de Iván: rueda vertical, Mayús horizontal, Control para zoom; fondo transparente de React Flow; espacios visibles con puntos y nueva indicación de arrastre/recogida con iconos. Se conserva el scroll local de listas/editor y la fuente exacta. Estado `en_revision`; [evidencia](../calidad/controles-canvas-y-espacios.md): 273 pruebas, 21 comprobaciones nuevas, 22 de fidelidad y doce estados Axe correctos. Revisión humana pendiente.
+
+## Reserva C — heap libre y representación de valores, 12 de diciembre de 2026
+
+Codex reserva `apps/web/`, `tools/mir-runtime/src/mvalue.rs`, sus pruebas y documentación S06 por encargo de Iván. Ojos permanentes en el agarre, fondo común con puntos que responden al cursor, chevrons uniformes y eliminación de descripciones automáticas/texto «demo». Heap como región punteada con asignaciones independientes, detalles adaptables y proyección compacta de vectores. Referencias visibles mientras el binding contiene el puntero aunque termine el préstamo; el estado de permisos no se altera. Se usan los dos programas aportados por Iván como regresiones reales. Último ajuste: cada asignación conserva la fila compacta de Stitch; elementos sin cajitas, con explorador paginado, scroll y despliegue de campos anidados. Se elimina la abreviación fija a 12 elementos del observador; la captura completa sigue limitada por los presupuestos existentes de nodos, traza y tiempo. Se preservan cambios previos y revisión humana pendiente.
+
+Estado de esta corrección: `en_revision`. Evidencia: [heap y exploración](../calidad/heap-y-exploracion.md). Se mantienen pendientes las revisiones humana y académica de S06/S08.
+
+## Reserva C — corrección de fidelidad, 11 de diciembre de 2026
+
+Codex reserva `apps/web/` y documentación de S06 por encargo de Iván: curvas de 1,8 px sin rótulos, anclajes por fila y plegado, ojos que siguen el puntero y sustituyen el agarre al recoger, contorno continuo, editor hasta media ventana y edición con atajos/sangría/historial; lifetimes con carriles continuos fieles al HTML de Stitch obtenido por MCP. Se mantiene el contrato y la revisión humana pendiente. La evidencia anterior no valida estas correcciones.
+
+Estado de esta corrección: `en_revision`. Evidencia del 12 de diciembre en [fidelidad y editor](../calidad/fidelidad-stitch-editor.md): 270 pruebas TypeScript, 22 comprobaciones de fidelidad en navegador y contenedor, 25 de integración real, 15 con HTTP controlado y doce estados Axe sin infracciones detectadas. Lint/formato/build correctos. Revisión humana pendiente.
+
 Fuente única de estado de implementación. Las filas y el registro indican qué criterios cuentan con evidencia y qué revisiones o integraciones siguen pendientes.
 
 Las dependencias son condiciones para **cerrar** la fila. Se puede adelantar trabajo con los fixtures permitidos en cada spec; registrar ese modo en la evidencia y no presentarlo como integración real. Para iniciar desarrollo se conserva G0, el requisito académico previo. Las fases MOVE/CORE están explicadas en el [índice](README.md).
@@ -16,17 +32,17 @@ En `Agente y evidencia`, registrar nombre del editor, revisión/commit probado, 
 | A3-MOVE | A | [S03: Compilación](003-compilacion/spec.md) | G1 | S03-AC01, S03-AC02 | pendiente | — |
 | A3-CORE | A | [S03: Compilación](003-compilacion/spec.md) | A3-MOVE, A2-CORE, B1-CORE, C4-CORE | S03-AC03, S03-AC04, S03-AC05 | pendiente | — |
 | B1-MOVE | B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1 | S04-AC01, S04-AC02 | en_revision | Codex. [Evidencia B1-MOVE](#b1-move). A revisa el ensamblaje de compilación y C la receta. |
-| B1-CORE | B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | B1-MOVE, C4-MOVE | S04-AC03, S04-AC07, S04-AC08 | en_curso | Codex. [Evidencia B1-CORE](#b1-core). Pendiente comprobar ciclo de vida y logs del runtime con C4. |
+| B1-CORE | B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | B1-MOVE, C4-MOVE | S04-P02, S04-P03, S04-P05 | en_revision | Codex. Supervisor interno, un activo/cuatro en cola, cancelación, limpieza y privacidad comprobados. [Contenedor único](../calidad/contenedor-unico.md). Revisión A+C pendiente. |
 | B2-MOVE | B | [S05: Motor](005-motor-didactico/spec.md) | G1 | S05-AC01, S05-AC02 | en_revision | Codex. [Evidencia B2-MOVE](#b2-move). Revisión semántica de A. |
 | B2-CORE | B | [S05: Motor](005-motor-didactico/spec.md) | B2-MOVE, A2-CORE | S05-AC03, S05-AC04, S05-AC07 | en_curso | Codex. [Evidencia B2-CORE](#b2-core). Pendiente contraste con A2-CORE y supervisor real. |
 | B3 | B | [S05: Motor](005-motor-didactico/spec.md) | B2-CORE, A2-CORE, A3-CORE | S05-AC05, S05-AC06 | en_curso | Codex. [Evidencia B3](#b3). Pendiente integrar y revisar con A2-CORE y A3-CORE. |
 | C1 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | G1 | S06-AC01, S06-AC02, S06-AC03, S06-AC10 | en_curso | Codex; editor único, replay y exportación de resultados reales verificados. [Carga visible](#editor-único-y-carga-visible-del-análisis). Falta cierre G1 y revisión B/A. |
 | C2 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | C1 | S06-AC04, S06-AC08, S06-AC09 | en_curso | Codex; escena/inspector se actualizan desde análisis reales; scroll horizontal, teclado y móvil verificados. [Carga visible](#editor-único-y-carga-visible-del-análisis). Falta cierre C1/revisión humana. |
 | C3 | Iván (C) | [S06: Web](006-web-y-reproduccion/spec.md) | C1, A2-CORE, B1-CORE | S06-AC05, S06-AC06, S06-AC07 | en_curso | Codex; dos programas reales reemplazan la traza en navegador, diagnósticos visibles y respuestas superadas descartadas. [Carga visible](#editor-único-y-carga-visible-del-análisis). Pendientes revisión cruzada y cierre de dependencias. |
-| C4-MOVE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE | S04-AC04 | en_curso | Codex. Builds incrementales y arranque real en Podman; health 200 con perfil completo, move y préstamos reales. [Corrección del 503](#corrección-del-503-con-jobs-reales). Revisión A+B y cierre de dependencias pendientes. |
-| C4-CORE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | C4-MOVE | S04-AC05, S04-AC06, S04-AC08 | en_curso | Codex; [corrección del 503 y arranque/parada](#corrección-del-503-con-jobs-reales) comprobados con jobs reales y limpieza tras respuesta. Faltan agotamiento, caída durante trabajo activo y privacidad completa del runtime. |
+| C4-MOVE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | G1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE | S04-P01, S04-P02, S04-P04 | en_revision | Codex. Imagen única Docker arm64, límites efectivos y worker/MIR reales sin runner del host. [Evidencia](../calidad/contenedor-unico.md). Revisión A+B pendiente. |
+| C4-CORE | Iván (C); revisión A+B | [S04: API y aislamiento](004-api-y-aislamiento/spec.md) | C4-MOVE | S04-P03, S04-P05, S04-P06 | en_revision | Codex. Límites del lenguaje, stdin, desconexión, SIGTERM durante MIR, reinicio limpio y privacidad verificados. [Evidencia](../calidad/contenedor-unico.md). No se ensayó OOM global/saturación PIDs; revisión humana pendiente. |
 | I1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | G1, A1, A2-MOVE, A3-MOVE, B1-MOVE, B2-MOVE, C1, C4-MOVE | S07-AC01, S07-AC02 | en_curso | Codex para B. Contratos y build de los tres roles verificados. [Integración local](#integración-local-de-a-b-y-c). Pendientes cierre de C1 y C4-MOVE. |
-| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | en_curso | Codex para B. Chrome reprodujo una traza real y mostró un diagnóstico de rustc. [Integración local](#integración-local-de-a-b-y-c). Quedan aislamiento Podman y revisión cruzada. |
+| I2 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I1, A2-CORE, A3-CORE, B1-CORE, B2-CORE, B3, C2, C3, C4-CORE | S07-AC03, S07-AC04 | en_curso | Codex para B. Chrome reprodujo una traza real y mostró un diagnóstico de rustc. [Integración local](#integración-local-de-a-b-y-c). Contenedor único y smokes backend reales verificados; [evidencia](../calidad/contenedor-unico.md). Quedan revisión cruzada y cierre de dependencias. |
 | E1 | A+B+C | [S07: Integración y entrega](007-integracion-y-entrega/spec.md) | I2 | S07-AC05, S07-AC06 | pendiente | — |
 | L1 | Codex para Iván; revisión A+B+C | [S08: Lenguaje ampliado](008-lenguaje-ampliado/spec.md) | Encargo del usuario | S08-AC01 | en_revision | Alcance, fixture y ADR implementados; rustc acepta el árbol. [Evidencia de integración](008-lenguaje-ampliado/evidencia-integracion.md). Revisión humana pendiente. |
 | L2 | Luna/Codex; revisión A+B | [S08: Lenguaje ampliado](008-lenguaje-ampliado/spec.md) | L1, viabilidad del intérprete | S08-AC02, S08-AC07 | en_revision | Contrato 0.2 generado, runtime MIR fijado y ejecutado, tipos de usuario generales, spans y frontera UTF-8 probados. [Evidencia por AC](008-lenguaje-ampliado/evidencia-integracion.md). Revisión humana pendiente. |
@@ -42,6 +58,16 @@ En `Agente y evidencia`, registrar nombre del editor, revisión/commit probado, 
 - B1-CORE y C4-CORE comparten S04-AC08: B verifica logs de aplicación/runner y C los del runtime. Su integración final se verifica en I2.
 
 ## Registro de evidencia por tarea
+
+### Reserva B1/C4/I2 — contenedor único, 11 de diciembre de 2026
+
+Codex para Iván, editor único de API, supervisor, worker, contratos de health, Dockerfile/Compose y documentación operativa. Encargo explícito: sustituir Podman y runner en host por procesos supervisados dentro de un único contenedor. Se conserva el código web en curso. Un análisis activo, cola acotada, directorio y grupo de procesos por trabajo; cancelación, deadline, salida acotada y limpieza antes de liberar el cupo. La frontera de aislamiento pasa al contenedor completo: memoria/CPU/PIDs/temporal globales, sin prometer aislamiento por análisis ni uso público con código hostil. Actualizar ADR-005 y S04 antes de implementar; evidencias reales y limitaciones al terminar. Implementación y verificación técnica completas: 89 pruebas Rust, contratos y smokes reales de imagen/MIR/stdin/recursos/desconexión/apagado. [Evidencia del contenedor único](../calidad/contenedor-unico.md). Revisión humana pendiente.
+
+### Reserva C1/C2 — canvas de tablas y lifetimes, 11 de diciembre de 2026
+
+Codex para Iván, editor único de `apps/web/` y documentación de diseño/S06. Implementación autorizada en la rama actual: referencia Stitch `6887810562928886048`, nodos `node_3595663755327345674` y `node_10545400300822445817`, consultados por MCP. Sustituir inspector fijo por tablas independientes de ámbitos/Stack/Heap, enlaces adaptativos, plegado, timeline horizontal, reproducción en editor y salida Consola/Diagnósticos/Input. Mantener contratos y snapshots inmutables; no inferir préstamos ni lifetimes de MIR sin datos. C1/C2 siguen en curso hasta verificación y revisión humana.
+
+Evidencia de la implementación: [rediseño de tablas y lifetimes](../calidad/redisenio-tablas-lifetimes.md), con capturas, comandos y resultados por criterio. Pasan tipos, lint, formato, build y 266 pruebas TypeScript; recorridos Playwright de canvas/UI/HTTP y doce estados de axe sin infracciones detectadas. No se repitió el stack Rust/Podman; revisión cruzada pendiente.
 
 ### Implementación de cierre S08 — Codex y Luna
 
@@ -258,3 +284,35 @@ Codex para el rol B. Tareas C3, I1 e I2 en la rama local `codex/integracion-a-b-
 - **S06-AC05/AC06/AC07 y S07-AC03, navegador y análisis.** Chrome con la política CSP de Caddy ejecutó el Worker ANTLR. Verificó el AST, las revisiones y el rango UTF-16 de `@` tras un comentario con emoji y finales CRLF. Con Vite proxy y el `TestServer` de [transport.rs](../../crates/api/tests/transport.rs), T02 recorrió Axum y Unix hasta `syn`, `rustc` y el motor y se reprodujo en el diagrama. T03 devolvió `E0382` y conservó la traza anterior. El runtime de prueba se limita a T02/T03. Se ejecutó con Playwright y `cargo test --offline --manifest-path /tmp/rustor-integration-browser/Cargo.toml --test browser browser_with_fixed_fixture_api -- --nocapture`.
 - **S06-AC03/AC06/AC07/AC08, regresiones de interfaz.** Pasaron los cuatro [recorridos Playwright](../../apps/web/scripts), que cubren replay, importación, cancelación HTTP con respuestas controladas, teclado y vista móvil. Las diez vistas de Axe se verificaron habilitando la inyección local del script de auditoría. Pasaron también el build de Rust, Clippy con `-D warnings` y `cargo test --workspace --locked --offline` (78 pruebas y un auxiliar ignorado).
 - **S07-AC04 y C4.** Quedan la construcción de imágenes revisadas, la prueba de aislamiento y limpieza con Podman rootless, y la revisión cruzada. La prueba del runner con runtime limitado a los fixtures no verifica el aislamiento del contenedor.
+
+## Continuidad y ajustes del workspace — 12 de diciembre
+
+Estado: `en_revision`. Editor: Codex para Iván, rama `feature/integration`, preservando el working tree previo. Reserva `apps/web/src/`, scripts de verificación web y documentación S06/calidad. C1/C2/C3: conservar resultado anterior al editar, persistencia local de borrador/traza/distribución, limpiar con deshacer, menú con cierre exterior, ayuda y espaciado. Alcance actualizado en S06 por solicitud explícita; sin cambios de contratos ni cierre de revisiones humanas pendientes.
+
+Evidencia S06-AC06/07/08/09/11: [continuidad del workspace](../calidad/continuidad-workspace.md). Pasan 277 pruebas, tipos, lint, formato y build; 37 comprobaciones de continuidad con API real, nueve de recuperación/fallback y las regresiones de análisis real/controlado, controles, fidelidad y doce estados de accesibilidad. El contenedor único queda saludable en el puerto 18088. Permanecen pendientes la revisión humana A/B y los cierres generales de las tareas previas; no se amplía el contrato de Rust.
+
+## Consistencia y densidad de filas — 12 de diciembre
+
+Estado: `en_revision`. Editor: Codex para Iván, `feature/integration`. Reserva acotada: presentación/modelo de tablas de memoria, estilos de filas/detalles, pruebas y evidencia S06-AC04/08/09. Unificar el formato compacto de String entre núcleo y MIR sin inventar capacidad; compactar filas manteniendo controles táctiles utilizables y agrupar visual/semánticamente los detalles con su fila. Se conservan disposición, arrastre, enlaces, ojos y persistencia.
+
+Evidencia: [consistencia de filas](../calidad/consistencia-filas.md). Pasan 278 pruebas, lint/formato/build, 16 comprobaciones reales de filas y las regresiones de fidelidad/Heap, incluyendo anclajes en orden inverso y Axe con zoom reducido. Se conserva la capacidad desconocida del núcleo; no se inventa ni amplía el contrato. Revisión humana A/B pendiente.
+
+## Observación de punteros vacíos y grafos compartidos — 12 de diciembre
+
+Estado: `en_revision`. Editor: Codex para Iván, rama `feature/integration`. Reserva `tools/mir-runtime/src/`, adaptador MIR si hace falta, ejemplos/pruebas reales, interfaz de pestañas/ayuda y documentación S06/S08. Retirar vista textual por petición explícita. Reproducir Scanner sin stdin y con entrada conocida, Rc/RefCell/Weak y límites; corregir observación antes de cambiar presupuestos. Sin ejecución nativa de programas del usuario en el host ni cambio de contratos inferido.
+
+La reserva del 12 de diciembre incluye `crates/contracts/src/{limits,export}.rs`, contratos generados, lectores HTTP/importación web e `infra/containers/verify-extended.py`: tras corregir la observación se reprodujo el límite real de tamaño de traza, por lo que se sincronizan los presupuestos 16/17 MiB descritos en S08 y operación antes de implementarlos.
+
+Resultado: implementación y regresiones automáticas completadas. [Causas, presupuestos y evidencia real](../calidad/observador-scanner-rc.md): Scanner exacto 144 pasos/stdout 2, Rc/Weak 294 pasos/seis nodos, exportación compacta/importación/recarga, retirada de Vista textual y migración de preferencia. Se conservan 2 s de modelo y 500 snapshots; 89 pruebas Rust y 278 web pasan, con límites/capacidades y revisión Chromium/Axe verificados. Revisión humana académica cruzada sigue pendiente y no bloquea estos cambios solicitados.
+
+## Punteros filtrados, ámbitos y navegación espacial — 12 de diciembre
+
+Estado: `en_revision`. Editor: Codex para Iván en `feature/integration`. Reserva runtime MIR, contratos y generadores/validadores, editor/página, canvas/modelo/hooks, favicon, regresiones reales y documentación. Petición: traza de 64 MiB, puntero del slice filtrado por Box::leak, ámbitos de bucles, separación del gutter, favicon común con marca, Ctrl+rueda y multiselección/desplazamiento de tablas, salto a ocurrencias desde el editor. Se conservan estilos y estructura de tablas.
+
+Resultado: implementación y regresiones automáticas completas. [Evidencia](../calidad/ambitos-y-navegacion.md): Scanner con asignación completa, puntero de slice y dos ámbitos anidados; Ctrl+rueda, multiselección y movimiento de grupos, navegación por línea con cuatro invocaciones recursivas; 89 pruebas Rust y 278 web, contratos/lint/formato/build, 36 comprobaciones nuevas de Chromium y Axe. Se mantienen los límites independientes de tiempo/snapshots y la presentación compacta de las tablas. Revisión humana académica cruzada pendiente.
+
+## Corrección de Ctrl + rueda en Brave/macOS — 12 de diciembre
+
+Estado: `en_revision`. Editor: Codex para Iván, `feature/integration`. Reserva `useCanvasWheel`, regresiones de interacción y evidencia S06. El usuario confirma que Ctrl + rueda sigue desplazando el canvas en Brave sobre macOS. Causa confirmada por el usuario: utiliza ⌘ Command, que comunica `metaKey`, mientras el control solo aceptaba `ctrlKey`. Aceptar ambas teclas en zoom y documentarlas, preservando rueda normal, Mayús, pinch y scroll local. La prueba previa solo usaba la tecla literal Control y no cubría Command.
+
+Resultado: Command y Control aceptados, sin estado global de teclado; ayuda actualizada y contenedor de `localhost:18088` reconstruido. [Reproducción y evidencia](../calidad/controles-canvas-y-espacios.md#corrección-de-command-en-macos): el gesto antes solo desplazaba; pasan 28 comprobaciones del canvas y 278 pruebas web, lint/formato/build y Axe. Revisión física en Brave a cargo del usuario; no se presenta Chromium automatizado como esa comprobación.

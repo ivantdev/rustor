@@ -31,6 +31,8 @@ pub struct MLocal {
     pub name: String,
     pub value: MValue,
     pub moved_paths: Vec<Vec<MPathSegment>>,
+    #[serde(skip)]
+    pub declaration: Span,
 }
 
 #[derive(Serialize, Debug)]
@@ -315,6 +317,9 @@ impl<'tcx> VisEvaluator<'tcx> {
                     name,
                     value,
                     moved_paths,
+                    declaration: frame.body().var_debug_info.iter().find(|info| {
+                        matches!(info.value, VarDebugInfoContents::Place(place) if place.as_local() == Some(local))
+                    }).map(|info| info.source_info.span).unwrap_or(rustc_span::DUMMY_SP),
                 })
             })
             .collect::<InterpResult<'_, Vec<_>>>()?;

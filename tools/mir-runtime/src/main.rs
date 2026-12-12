@@ -31,9 +31,18 @@ use rustc_middle::ty::TyCtxt;
 use rustc_span::Span;
 use serde_json::{Value, json};
 
+#[derive(Clone)]
+struct SourceScope {
+    span: Span,
+    name: &'static str,
+    parent: Option<usize>,
+}
 #[derive(Default)]
 struct SourceSteps {
     spans: Vec<Span>,
+    scopes: Vec<SourceScope>,
+    parents: Vec<usize>,
+    root_block: Option<Span>,
 }
 impl<'v> Visitor<'v> for SourceSteps {
     fn visit_stmt(&mut self, statement: &'v Stmt<'v>) {
@@ -54,7 +63,45 @@ impl<'v> Visitor<'v> for SourceSteps {
         if let ExprKind::If(condition, _, _) = expr.kind {
             self.spans.push(condition.span);
         }
+        if matches!(expr.kind, ExprKind::Block(..)) && self.root_block.is_none() {
+            self.root_block = Some(expr.span.source_callsite());
+        }
+        let name = match expr.kind {
+            ExprKind::Loop(_, _, source, _) => {
+                let source = format!("{source:?}");
+                Some(if source.starts_with("ForLoop") {
+                    "for"
+                } else if source.starts_with("While") {
+                    "while"
+                } else {
+                    "loop"
+                })
+            }
+            ExprKind::If(..) => Some("if"),
+            ExprKind::Block(..)
+                if !expr.span.from_expansion()
+                    && self.root_block != Some(expr.span.source_callsite())
+                    && !self.parents.last().is_some_and(|index| {
+                        self.scopes[*index].span.hi() == expr.span.source_callsite().hi()
+                    }) =>
+            {
+                Some("bloque")
+            }
+            _ => None,
+        };
+        if let Some(name) = name {
+            let index = self.scopes.len();
+            self.scopes.push(SourceScope {
+                span: expr.span.source_callsite(),
+                name,
+                parent: self.parents.last().copied(),
+            });
+            self.parents.push(index);
+        }
         walk_expr(self, expr);
+        if name.is_some() {
+            self.parents.pop();
+        }
     }
 }
 
@@ -62,7 +109,7 @@ fn source_step(
     tcx: TyCtxt<'_>,
     def: DefId,
     span: Span,
-    cache: &mut std::collections::HashMap<DefId, Vec<Span>>,
+    cache: &mut std::collections::HashMap<DefId, SourceSteps>,
 ) -> Span {
     let spans = cache.entry(def).or_insert_with(|| {
         let mut visitor = SourceSteps::default();
@@ -73,10 +120,11 @@ fn source_step(
             visitor.visit_body(body);
         }
         visitor.spans.sort_by_key(|span| (span.hi() - span.lo()).0);
-        visitor.spans
+        visitor
     });
     let span = span.source_callsite();
     spans
+        .spans
         .iter()
         .copied()
         .find(|candidate| candidate.lo() <= span.lo() && span.hi() <= candidate.hi())
@@ -136,13 +184,22 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
     evaluator.deadline = started + Duration::from_secs(2);
     let mut steps: Vec<Value> = Vec::new();
     let mut total_bytes = 0usize;
+    let mut previous_size = 0usize;
     let mut previous_key = Value::Null;
     let mut source_points = std::collections::HashMap::new();
     loop {
-        let (state, more) = evaluator
-            .step()
-            .report_err()
-            .map_err(|e| anyhow::anyhow!("{}", e.into_kind()))?;
+        let (state, more) = evaluator.step().report_err().map_err(|e| {
+            let message = e.into_kind().to_string();
+            // The pinned sysroot reaches this foreign boundary when Rust
+            // panics. Report program termination, not an observer pointer error.
+            if message.contains("rust_begin_unwind") {
+                anyhow::anyhow!(
+                    "El programa terminó con panic. Revisa unwrap/expect y los datos de entrada."
+                )
+            } else {
+                anyhow::anyhow!(message)
+            }
+        })?;
         if let Some(state) = state {
             let mut frames = Vec::new();
             for frame in state.stack.frames {
@@ -158,7 +215,54 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
                     Either::Right(span) => span,
                 };
                 let span = source_step(tcx, frame.location.0.def_id(), span, &mut source_points);
-                frames.push(json!({"id":frame.id,"name":frame.name,"location":span_json(tcx,span,&original_source),"locals":frame.locals}));
+                let scopes = &source_points[&frame.location.0.def_id()].scopes;
+                let declarations = frame
+                    .locals
+                    .iter()
+                    .map(|local| {
+                        let declaration = local.declaration.source_callsite();
+                        scopes
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, scope)| {
+                                scope.span.lo() <= declaration.lo()
+                                    && declaration.hi() <= scope.span.hi()
+                            })
+                            .min_by_key(|(_, scope)| (scope.span.hi() - scope.span.lo()).0)
+                            .map(|(index, _)| index)
+                    })
+                    .collect::<Vec<_>>();
+                let mut active = std::collections::HashSet::new();
+                for (index, scope) in scopes.iter().enumerate() {
+                    if declarations.contains(&Some(index))
+                        || scope.span.lo() <= span.lo() && span.hi() <= scope.span.hi()
+                    {
+                        let mut parent = Some(index);
+                        while let Some(index) = parent {
+                            active.insert(index);
+                            parent = scopes[index].parent;
+                        }
+                    }
+                }
+                let scope_id = |index| format!("{}:scope:{index}", frame.id);
+                let scopes_json = scopes.iter().enumerate().filter(|(index, _)| active.contains(index))
+                    .filter_map(|(index, scope)| {
+                        let span = span_json(tcx, scope.span, &original_source);
+                        (!span.is_null()).then(|| json!({"id":scope_id(index),"name":scope.name,"parentId":scope.parent.map(scope_id),"span":span}))
+                    }).collect::<Vec<_>>();
+                let locals = frame
+                    .locals
+                    .iter()
+                    .zip(declarations)
+                    .map(|(local, scope)| {
+                        let mut value = serde_json::to_value(local)?;
+                        if let Some(scope) = scope {
+                            value["scopeId"] = json!(scope_id(scope));
+                        }
+                        Ok(value)
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                frames.push(json!({"id":frame.id,"name":frame.name,"location":span_json(tcx,span,&original_source),"locals":locals,"scopes":scopes_json}));
             }
             let (consumed, stdout, stderr) = miri::rustor_io::state();
             let key = json!(
@@ -170,7 +274,7 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
             let state = json!({"stack":{"frames":frames},"heap":state.heap,"stdinOffset":consumed,"stdout":stdout,"stderr":stderr});
             let size = serde_json::to_vec(&state)?.len();
             if key == previous_key && !steps.is_empty() {
-                total_bytes -= serde_json::to_vec(steps.last().unwrap())?.len();
+                total_bytes -= previous_size;
                 *steps.last_mut().unwrap() = state;
             } else {
                 if steps.len() >= 498 {
@@ -180,7 +284,8 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
                 previous_key = key;
             }
             total_bytes += size;
-            if total_bytes > 7 * 1024 * 1024 {
+            previous_size = size;
+            if total_bytes > 63 * 1024 * 1024 {
                 bail!("RUSTOR_LIMIT: trace size");
             }
         }

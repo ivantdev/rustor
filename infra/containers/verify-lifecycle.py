@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real local lifecycle checks; requires the same private job storage as dev.sh."""
+"""Real local lifecycle checks; requires the single-container Compose stack."""
 import json
 import os
 from pathlib import Path
@@ -11,16 +11,13 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 BASE = os.environ.get('RUSTOR_VERIFY_URL', 'http://127.0.0.1:8088')
-config = Path(os.environ.get('RUSTOR_DEV_DIR', f'/run/user/{os.getuid()}/rustor-dev-{os.getuid()}')) / 'jobs-storage.conf'
-assert config.is_file(), 'Start the stack with dev.sh or set RUSTOR_DEV_DIR'
-env = dict(os.environ, CONTAINERS_STORAGE_CONF=str(config))
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def jobs(running=False):
-    args = ['podman', 'ps', '--all', '--filter', 'label=org.rustor.job=0.1']
-    if running:
-        args.extend(['--filter', 'status=running'])
-    result = subprocess.run(args + ['--format', '{{.ID}}'], env=env, check=True, capture_output=True, text=True, timeout=5)
+    result = subprocess.run(['docker', 'compose', '-f', str(ROOT / 'compose.yaml'), 'exec', '-T', 'app',
+        '/bin/sh', '-c', 'find /work/jobs -mindepth 1 -maxdepth 1 -type d -name "job-*"'],
+        check=True, capture_output=True, text=True, timeout=5)
     return result.stdout.split()
 
 

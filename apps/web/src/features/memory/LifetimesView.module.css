@@ -1,0 +1,325 @@
+.lifetimes {
+  flex: 1 1 0;
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px 10px;
+  gap: 14px;
+}
+.toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.toolbar > span,
+.toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  border-radius: 24px;
+}
+.toolbar > div {
+  font-family: var(--font-code);
+  padding: 2px 6px;
+}
+.toolbar button {
+  min-width: 28px;
+  min-height: 28px;
+  height: 28px;
+  width: 28px;
+}
+.scroll {
+  overflow: auto;
+  flex: 0 1 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  min-height: 180px;
+  overscroll-behavior: contain;
+}
+.timeline {
+  border-spacing: 0;
+  width: 100%;
+  min-width: 820px;
+  background: var(--surface);
+  overflow: hidden;
+  font: 11px var(--font-code);
+  table-layout: fixed;
+}
+.timeline th,
+.timeline td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid #2b303970;
+  padding: 0;
+  text-align: left;
+  font-weight: 400;
+  position: relative;
+}
+.timeline thead {
+  background: var(--surface-high);
+}
+.timeline thead th {
+  height: 48px;
+  color: var(--text-muted);
+}
+.timeline th:first-child {
+  width: 208px;
+  padding: 12px;
+}
+.timeline th:last-child {
+  width: 112px;
+  padding: 12px;
+  font-family: var(--font-body);
+}
+.timeline button {
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  min-height: 32px;
+}
+.timeline thead button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  width: 100%;
+  color: var(--text-muted);
+  padding: 6px;
+}
+.timeline small {
+  display: block;
+  color: var(--text-muted);
+  font: 10px var(--font-body);
+  padding-top: 3px;
+  overflow-wrap: anywhere;
+}
+.timeline th:first-child button {
+  color: var(--text);
+}
+.timeline [data-current='true'] {
+  background: #1b355c50;
+}
+.timeline [aria-current='step'] {
+  color: var(--primary);
+  background: #1b355c50;
+  border-radius: 0;
+}
+.group {
+  background: var(--surface-lowest);
+}
+.group th {
+  padding: 5px 12px !important;
+  color: var(--primary);
+}
+.group span {
+  float: right;
+  padding: 8px;
+  color: var(--text-muted);
+  font: 10px var(--font-body);
+}
+/* Continuous intervals, with a keyboard target for each actual snapshot. */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.timelineWrap {
+  position: relative;
+  min-width: 820px;
+}
+.playhead {
+  position: absolute;
+  top: 48px;
+  bottom: 0;
+  width: 2px;
+  background: var(--primary);
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: 0 0 10px #91b9ff45;
+  transition: left 180ms ease-out;
+}
+.playhead::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px #91b9ff25;
+}
+.segmentSlot {
+  padding: 0 !important;
+  height: 58px;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(100% - 1px),
+    #2b303940 calc(100% - 1px),
+    #2b303940 100%
+  );
+}
+.segment {
+  position: relative;
+  height: 26px;
+  margin: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--turquoise);
+}
+.segment[data-tone='owner'] {
+  border-color: #5eead490;
+  background: #13383490;
+}
+.segment[data-tone='loan'] {
+  border: 1px dashed var(--lavender);
+  background: var(--lavender-container);
+  color: var(--lavender);
+}
+.segment[data-state='Prestado'] {
+  border-color: var(--lavender);
+  background: #2d234a99;
+  color: var(--lavender);
+}
+.segment[data-tone='inactive'] {
+  border-color: var(--outline);
+  color: var(--text-muted);
+  background: repeating-linear-gradient(
+    -45deg,
+    #a9b2c018,
+    #a9b2c018 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+.segment > span {
+  display: block;
+  padding: 5px 10px;
+  font: 10px var(--font-code);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.stepTargets {
+  position: absolute;
+  inset: -10px 0;
+  display: grid;
+}
+.stepTargets button {
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 5px;
+}
+.stepTargets button:not(:disabled):hover {
+  background: #91b9ff18;
+}
+.stepTargets button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+.headState > span {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-high);
+  font: 10px var(--font-body);
+}
+.headState [data-tone='owner'] {
+  background: var(--turquoise-container);
+  color: var(--turquoise);
+}
+.headState [data-tone='loan'] {
+  background: var(--lavender-container);
+  color: var(--lavender);
+}
+@media (prefers-reduced-motion: reduce) {
+  .playhead {
+    transition: none;
+  }
+}
+:global([data-motion='reduce']) .playhead {
+  transition: none;
+}
+.timeline tr[data-selected='true'] th {
+  background: var(--primary-container);
+}
+.headState {
+  padding: 8px !important;
+  font: 11px var(--font-body);
+  color: var(--text-muted);
+}
+.context {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.context strong {
+  color: var(--primary);
+  white-space: nowrap;
+  font: 11px var(--font-code);
+  background: var(--primary-container);
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+.context span {
+  color: var(--text-muted);
+}
+.legend {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: var(--turquoise);
+}
+.legend span:nth-child(2) {
+  color: var(--lavender);
+}
+.legend span:nth-child(3) {
+  color: var(--text-muted);
+}
+.disclaimer {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-align: center;
+}
+.empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 30px;
+}
+@media (max-width: 700px) {
+  .lifetimes {
+    padding: 12px 8px;
+  }
+  .context {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+.timeline thead small {
+  display: inline;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}

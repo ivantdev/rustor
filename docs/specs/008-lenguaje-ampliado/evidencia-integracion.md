@@ -88,3 +88,7 @@ No se anuncia Rust completo: macros de usuario, crates, unsafe/FFI, host IO, red
 Los punteros y movimientos son observaciones dinámicas. La representación MIR no exporta regiones NLL ni el conjunto general de permisos de préstamos; conserva la validez real de rustc y no presenta tags Miri como hechos estáticos. La tabla y el inspector no prometen ABI, capacidad física de String/Vec ni direcciones del host. El cursor de stdin cuenta bytes leídos del descriptor virtual; std puede leer por adelantado.
 
 Se mantienen 2 s de evaluación, 500 snapshots y salida stdout+stderr combinada de 64 KiB; además 2 millones de instrucciones, 128 frames internos, valores de profundidad 64/10.000 nodos y traza de 8 MiB. Un programa válido que exceda estos límites falla de forma controlada. Estos tests no son una auditoría completa del kernel/Miri, ni demuestran TLS público, recuperación del host ante caída ni el cierre completo C4/I2.
+
+## Corrección de Scanner y Rc/Weak (12 de diciembre)
+
+La [evidencia nueva](../../calidad/observador-scanner-rc.md) sustituye el presupuesto de traza anterior: 16 MiB públicos, 15 MiB MIR y 17 MiB worker. Permanecen los 2 s de modelo y 500 snapshots. Los dos programas de Iván completan análisis reales; sin stdin, Scanner devuelve un diagnóstico de panic. Se retiró Vista textual por petición del usuario, conservando las tablas accesibles de Memoria y Lifetimes.

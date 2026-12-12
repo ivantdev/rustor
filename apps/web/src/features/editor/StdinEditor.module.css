@@ -1,14 +1,14 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 8px;
   padding: 10px 14px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
 .field label {
   color: var(--text);
-  font: 600 11px var(--font-title);
+  font: 600 13px var(--font-title);
 }
 .field textarea {
   min-height: 76px;
@@ -19,9 +19,9 @@
   border-radius: var(--radius-md);
   background: var(--surface-lowest);
   color: var(--text);
-  font: 11px/1.5 var(--font-code);
+  font: 13px/1.7 var(--font-code);
 }
 .field small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }

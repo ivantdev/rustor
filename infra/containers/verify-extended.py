@@ -62,7 +62,8 @@ def fixture(name, stdin, stdout):
 
 with urlopen(BASE + "/api/v1/health", timeout=20) as response:
     health = json.load(response)
-assert health["podmanProfileVerified"] and health["modelVersion"].startswith("rustor-mir-")
+assert health["executionMode"] == "supervised_processes", health
+assert health["executionReady"] and health["modelVersion"].startswith("rustor-mir-")
 GROUP = os.environ.get("RUSTOR_VERIFY_GROUP", "all")
 
 if GROUP in ("all", "core"):
@@ -73,6 +74,71 @@ if GROUP in ("all", "core"):
     fixture("stdin-loop.rs", "8\n3\n10\nsalir\n", "3 valores; suma 21\n")
     fixture("stdin-loop.rs", "8\r\n3\r\n10", "3 valores; suma 21\n")
     fixture("stdin-loop.rs", "", "0 valores; suma 0\n")
+
+if GROUP in ("all", "observer"):
+    scanner = fixture("scanner-binary.rs", "11\n11000100110\n", "2\n")
+    nested = next(step for step in scanner["snapshots"]
+                  if any(local["name"] == "incoming" for frame in step["runtime"]["stack"]["frames"]
+                         for local in frame["locals"]))
+    frame = nested["runtime"]["stack"]["frames"][-1]
+    scopes = frame["scopes"]
+    assert len(scopes) == 2 and all(scope["name"] == "for" for scope in scopes)
+    assert scopes[1]["parentId"] == scopes[0]["id"]
+    locals_by_name = {local["name"]: local for local in frame["locals"]}
+    assert locals_by_name["s"]["scopeId"] == scopes[0]["id"]
+    assert locals_by_name["incoming"]["scopeId"] == scopes[1]["id"]
+    pointer = locals_by_name["s"]["value"]["value"]
+    assert pointer["range"] == 11 and pointer["path"]["parts"] == [{"type": "Index", "value": 3}]
+    allocation = nested["runtime"]["heap"]["locations"][pointer["path"]["segment"]["value"]["index"]]
+    assert allocation["type"] == "Array" and allocation["value"]["type"] == "All"
+    assert len(allocation["value"]["value"]) == 15
+    print("Scanner: complete leaked allocation, offset slice and nested lexical for scopes", flush=True)
+    fixture("scanner-binary.rs", "5\n10101\n", "1\n")
+    source = (ROOT / "examples/extended-language/scanner-binary.rs").read_text()
+    result, _ = analyze(source)
+    assert result["outcome"] == "diagnostics", result
+    assert any("panic" in d["message"] for d in result["diagnostics"]), result
+    assert "noalloc" not in json.dumps(result)
+    print("scanner EOF: program panic, not observer dereference", flush=True)
+
+    expected_tree = ("Original tree:\nA\n    B\n        D\n        E\n    C\n        F\n"
+                     "\nParent of D: B\nFirst child of A: B\n"
+                     "\nModified tree:\nA\n    B modified\n        D\n        E\n    C\n        F\n"
+                     "\nSame node: true\nStrong references to B: 3\nWeak references to B: 2\n"
+                     "\nB still exists: B modified\nB has a parent: false\n")
+    tree = fixture("rc-weak-tree.rs", "", expected_tree)
+    def rc_allocations(step):
+        return sum(value["type"] == "Adt" and value["value"]["name"] in ("RcInner", "RcBox")
+                   for value in step["runtime"]["heap"]["locations"])
+    assert max(map(rc_allocations, tree["snapshots"])) == 6
+    for step in tree["snapshots"]:
+        heap = step["runtime"]["heap"]
+        assert len(heap["ids"]) == len(set(heap["ids"])) == len(heap["locations"])
+        def inspect(value):
+            if isinstance(value, dict):
+                if value.get("type") == "Pointer":
+                    segment = value["value"]["path"]["segment"]
+                    if segment["type"] == "Heap":
+                        assert segment["value"]["index"] < len(heap["locations"])
+                for child in value.values():
+                    inspect(child)
+            elif isinstance(value, list):
+                for child in value:
+                    inspect(child)
+        inspect(step["runtime"])
+    print("Rc/Weak: six unique nodes, valid alias/cycle targets, observed strong/weak counts", flush=True)
+
+    for source, output in [
+        ('fn main(){let x=String::new(); println!("{}",x.len());}', "0\n"),
+        ('fn main(){let x:Vec<i32>=Vec::new(); println!("{}",x.len());}', "0\n"),
+        ('fn main(){let x=std::rc::Weak::<i32>::new(); println!("{}",x.upgrade().is_none());}', "true\n"),
+        ('fn main(){let x=String::from("abcd").into_boxed_str(); let s=&x[1..3]; println!("{}",s);}', "bc\n"),
+    ]:
+        result, _ = analyze(source)
+        assert result["outcome"] == "trace", result
+        assert result["trace"]["snapshots"][-1]["stdout"] == output
+    print("empty sentinels and unsized string subslices: verified", flush=True)
+
 
 if GROUP in ("all", "types"):
     unicode_source = "\ufeff// á 🚀\r\n" + (ROOT / "examples/extended-language/counter.rs").read_text().replace("\n", "\r\n")

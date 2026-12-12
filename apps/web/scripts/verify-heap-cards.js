@@ -1,0 +1,145 @@
+// Real single-container API + browser. Reproduces both programs supplied by the user.
+// Playwright CLI: run-code --filename=apps/web/scripts/verify-heap-cards.js
+async (page) => {
+  const checks = [], errors = [];
+  const assert = (condition, label) => { if (!condition) throw new Error(label); checks.push(label); };
+  page.on('pageerror', error => errors.push(error.message));
+  const anchored = () => Array.from(document.querySelectorAll('.react-flow__edge-path')).every(path => {
+    const matrix = path.getScreenCTM();
+    return [['source', path.getPointAtLength(0)], ['target', path.getPointAtLength(path.getTotalLength())]].every(([type, local]) => {
+      const point = new DOMPoint(local.x, local.y).matrixTransform(matrix);
+      return Array.from(document.querySelectorAll(`.react-flow__handle.${type}[data-active-port="true"]`)).some(handle => {
+        const box = handle.getBoundingClientRect();
+        return Math.abs(point.y - box.y - box.height / 2) < 1 && point.x >= box.left - 1 && point.x <= box.right + 1;
+      });
+    });
+  });
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await page.goto('http://127.0.0.1:8088');
+  await page.route('**/__axe-check.js', route => route.fulfill({ path: 'apps/web/node_modules/axe-core/axe.min.js', contentType: 'text/javascript' }));
+  await page.addScriptTag({ url: '/__axe-check.js' });
+  await page.unroute('**/__axe-check.js');
+  const accessible = async label => {
+    const violations = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } })).violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) })));
+    assert(violations.length === 0, `${label}: axe has no violations ${JSON.stringify(violations)}`);
+  };
+  const editor = page.getByRole('textbox', { name: 'Código Rust', exact: true });
+  const slider = page.getByRole('slider', { name: 'Índice del paso' });
+  await editor.waitFor();
+  const submit = async (source) => {
+    await editor.fill(source);
+    const pending = page.waitForResponse(response => response.url().endsWith('/api/v1/analyze'));
+    await page.getByRole('button', { name: 'Analizar', exact: true }).click();
+    const response = await pending;
+    assert(response.status() === 200, 'real analysis returns 200');
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).waitFor({ state: 'hidden' });
+    await page.locator('[data-canvas-ready="true"]').waitFor();
+    return response.json();
+  };
+  await submit('fn main() {\n    let s1 = String::from("hola");\n    let s2 = s1;\n\n    let mut vec = vec![0; 26];\n    vec[1] = 1234;\n}');
+  await slider.fill('4');
+  const heap = page.locator('article[data-table="heap"]');
+  await heap.nth(1).waitFor();
+  assert(await heap.count() === 2, 'String and Vec occupy separate allocation cards');
+  assert((await heap.nth(0).innerText()).includes('s2') && !(await heap.nth(0).innerText()).includes('pointer'), 'String owner is s2, without compiler paths');
+  assert((await heap.nth(0).innerText()).includes('"hola"'), 'String preview decodes captured UTF-8');
+  assert((await heap.nth(1).innerText()).includes('1234') && (await heap.nth(1).innerText()).includes('vec'), 'Vec shows its actual owner and modified value');
+  assert((await heap.nth(1).innerText()).includes('26 / 26'), 'captured Vec length is 26');
+  assert((await heap.nth(1).innerText()).includes('26 / 26'), 'captured Vec capacity is 26');
+  await heap.nth(1).getByRole('button', { name: /^Mostrar elementos de /  }).click();
+  const explorer = heap.nth(1).getByRole('region', { name: /^Explorar / });
+  assert((await explorer.innerText()).includes('1–16 de 26') && (await explorer.innerText()).includes('[1]'), 'first page contains actual indexed elements without sampling');
+  assert(await explorer.locator('tbody > tr').count() === 16, 'explorer renders at most 16 rows');
+  await explorer.getByRole('button', { name: /^Elementos siguientes/ }).click();
+  await explorer.getByRole('rowheader', { name: '[25]', exact: true }).waitFor();
+  assert(await explorer.locator('tbody > tr').count() === 10, 'second page reaches the actual last element [25]');
+  await explorer.getByRole('button', { name: /^Elementos anteriores/ }).click();
+  await explorer.getByRole('spinbutton', { name: 'Ir al elemento' }).fill('26');
+  await explorer.getByRole('rowheader', { name: '[25]', exact: true }).waitFor();
+  assert(true, 'direct position navigation works with keyboard input');
+  await explorer.getByRole('spinbutton', { name: 'Ir al elemento' }).fill('1');
+  assert(await explorer.getByRole('region', { name: /desplazable/ }).evaluate(el => el.scrollHeight > el.clientHeight), 'element list scrolls independently inside its allocation');
+  const scroll = explorer.getByRole('region', { name: /desplazable/ });
+  await page.waitForFunction(() => document.querySelector('article[data-table="heap"]:last-of-type') !== null);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('article[data-table="heap"] .target[data-active-port="true"]')).some(handle => handle.dataset.handleid?.includes('/index:0')));
+  await scroll.evaluate(el => { el.scrollTop = 130; });
+  await page.waitForFunction(() => !Array.from(document.querySelectorAll('article[data-table="heap"] .target[data-active-port="true"]')).some(handle => handle.dataset.handleid?.includes('/index:0')));
+  await page.waitForFunction(anchored);
+  assert(true, 'scrolling a pointed element out of view reanchors its connection visibly');
+  await scroll.evaluate(el => { el.scrollTop = 0; });
+  await page.waitForFunction(anchored);
+
+  assert(await page.locator('.lucide-grip-vertical').count() === 0 && await page.locator('article[data-table] > header button [data-eye-socket]').count() === 8, 'permanent eyes replace every six-dot grip');
+  assert(!/demo/i.test(await page.locator('body').innerText()), 'no visible demo wording');
+  await page.getByRole('button', { name: 'Encuadrar escena', exact: true }).click();
+  await page.waitForFunction(() => { const flow = document.querySelector('.react-flow').getBoundingClientRect(); return Array.from(document.querySelectorAll('article[data-table]')).every(el => { const box = el.getBoundingClientRect(); return box.bottom <= flow.bottom && box.top >= flow.top; }); });
+  await page.screenshot({ path: 'output/playwright/heap-vector.png' });
+  await accessible('real expanded vector');
+  const node = heap.nth(1).locator('..');
+  const old = await node.getAttribute('style');
+  const other = await heap.nth(0).locator('..').getAttribute('style');
+  const grip = heap.nth(1).getByRole('button', { name: /^Mover .*Usa/ });
+  await grip.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  assert(await node.getAttribute('style') !== old && await heap.nth(0).locator('..').getAttribute('style') === other, 'allocation moves independently by keyboard');
+  const gripBox = await grip.boundingBox();
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.down(); await page.mouse.move(gripBox.x + 70, gripBox.y + 60, { steps: 12 }); await page.mouse.up();
+  await page.waitForFunction(anchored);
+  assert(await heap.nth(0).locator('..').getAttribute('style') === other, 'mouse drag also preserves the other allocation position and SVG anchors');
+  await grip.focus();
+  for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(anchored);
+  assert(true, 'reversed allocation order preserves visible row anchors');
+  await page.getByRole('button', { name: 'Encuadrar escena', exact: true }).click();
+  await page.waitForFunction(() => { const flow = document.querySelector('.react-flow').getBoundingClientRect(); return Array.from(document.querySelectorAll('article[data-table]')).every(el => { const box = el.getBoundingClientRect(); return box.left >= flow.left && box.right <= flow.right; }); });
+
+  await heap.nth(1).getByRole('button', { name: /^Recoger / }).click();
+  assert(await heap.nth(1).getAttribute('data-collapsed') === 'true', 'each allocation folds independently');
+  await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge-path').length === 4);
+  assert(await page.locator('.react-flow__edge-path').count() === 4, 'all bindings and ownership connections survive folding');
+  await heap.nth(1).getByRole('button', { name: /^Expandir / }).click();
+  await page.waitForFunction(anchored);
+  const canvas = page.locator('[data-canvas-ready="true"]');
+  const bounds = await canvas.boundingBox();
+  await page.mouse.move(bounds.x + 50, bounds.y + 90);
+  await page.waitForFunction(() => document.querySelector('[data-canvas-ready]').style.getPropertyValue('--pointer-x') !== '');
+  assert((await canvas.getAttribute('style')).includes('--pointer-x'), 'background proximity effect follows the pointer without React state');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.move(bounds.x + 80, bounds.y + 140);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-eye-socket] > b')).every(pupil => pupil.style.transform === ''));
+  assert(await canvas.evaluate(el => getComputedStyle(el, '::before').display) === 'none', 'reduced motion stops eyes and the dot spotlight');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const memoryBackground = await canvas.evaluate(el => getComputedStyle(el).backgroundImage);
+  await page.getByRole('tab', { name: 'Lifetimes', exact: true }).click();
+  const lifetimeBackground = await page.locator('[aria-label="Timeline de lifetimes, desplazable"]').evaluate(el => getComputedStyle(el.parentElement.parentElement).backgroundImage);
+  assert(memoryBackground === lifetimeBackground, 'memory and lifetimes share exactly the same dotted background');
+  await page.getByRole('tab', { name: 'Memoria', exact: true }).click();
+  await submit('fn main() {\n    let s1 = String::from("hola");\n    let s2 = s1;\n    let s3 = &s2;\n}');
+  await slider.fill('3');
+  const reference = page.locator('.react-flow__edge[data-id="loan:loan:1"] .react-flow__edge-path');
+  await reference.waitFor();
+  assert((await reference.getAttribute('style')).includes('stroke-dasharray: 5, 4') || (await reference.getAttribute('style')).includes('stroke-dasharray: 5 4'), 'unused final reference remains a purple dashed value relationship');
+  assert((await page.locator('article[data-table="stack"]').innerText()).includes('Préstamo terminado'), 'ended loan is not represented as active permission');
+  await page.getByRole('button', { name: 'Encuadrar escena', exact: true }).click();
+  await page.screenshot({ path: 'output/playwright/heap-reference.png' });
+  await slider.fill('4');
+  assert(await reference.count() === 0, 'reference edge disappears when s3 is dropped');
+  const nested = await submit('struct Point { x: i32, samples: [i32; 20] }\nfn main() { let p = Box::new(Point { x: 7, samples: [0; 20] }); }');
+  const nestedIndex = nested.trace.snapshots.findIndex(snapshot => snapshot.runtime?.heap.locations.some(value => value.type === 'Adt' && value.value.name === 'Point'));
+  await slider.fill(String(nestedIndex));
+  await page.locator('article[data-table="heap"]').getByRole('button', { name: /^Mostrar elementos de/ }).click();
+  await page.getByRole('button', { name: 'Mostrar campos de samples', exact: true }).click();
+  assert((await page.getByRole('table', { name: /^Elementos de/ }).innerText()).includes('[0]'), 'nested struct arrays can be expanded and explored');
+  await page.getByRole('button', { name: /^Elementos siguientes de/ }).click();
+  assert((await page.getByRole('table', { name: /^Elementos de/ }).innerText()).includes('[19]'), 'nested fields remain reachable beyond the first page');
+  await page.waitForFunction(anchored);
+  assert(true, 'nested field expansion preserves pointer anchors');
+  await accessible('real expanded nested struct');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no page overflow`);
+  }
+  assert(errors.length === 0, `no browser exceptions: ${errors.join('; ')}`);
+  return checks;
+}

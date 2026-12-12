@@ -1,146 +1,335 @@
 import type { Snapshot } from '@rustor/contracts-web';
 import {
-  Background,
-  BackgroundVariant,
-  Handle,
+  BaseEdge,
+  type EdgeProps,
   type NodeProps,
   Panel,
-  Position,
   ReactFlow,
   type ReactFlowInstance,
+  ReactFlowProvider,
+  useNodesInitialized,
+  useUpdateNodeInternals,
 } from '@xyflow/react';
-import { Focus, Minus, Plus, Scan } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Focus,
+  Minus,
+  Move,
+  Plus,
+  RotateCcw,
+  Scan,
+} from 'lucide-react';
+import { type CSSProperties, memo, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { useCanvasWheel } from '@/features/memory/hooks/useCanvasWheel';
+import {
+  type RoutedEdge,
+  type TableNode,
+  useMemoryTables,
+} from '@/features/memory/hooks/useMemoryTables';
+import { useTrackingEyes } from '@/features/memory/hooks/useTrackingEyes';
+import { boundedNumber, readPreference, writePreference } from '@/features/workspace/storage';
 
-import { runtimeValueDescription } from './runtime';
-import { type MemoryNode, createScene } from './scene';
+import { connectionPath } from './edgeRouting';
+import { MemoryPorts as Ports } from './MemoryPorts';
+import { ValueExplorer } from './ValueExplorer';
 
+import surface from './CanvasSurface.module.css';
 import styles from './MemoryCanvas.module.css';
 
-function TechnicalNode({ data, selected }: NodeProps<MemoryNode>) {
-  if (data.category === 'region')
-    return (
-      <div className={styles.region}>
-        <h2>{data.title}</h2>
-        <span>{data.subtitle}</span>
-      </div>
-    );
-  if (data.category === 'scope')
-    return (
-      <div className={styles.scope}>
-        <strong>{data.title}</strong>
-        <small>{data.state}</small>
-      </div>
-    );
-  if (data.category === 'runtime')
-    return (
-      <div className={`${styles.node} ${styles[data.tone]} ${selected ? styles.selected : ''}`}>
-        <div className={styles.nodeHeader}>
-          <strong>{data.title}</strong>
-          <small>{data.state}</small>
-        </div>
-        <div className={styles.runtimeType}>{data.subtitle}</div>
-        <div className={styles.runtimeFields}>
-          {data.runtimeRows?.map((row) => (
-            <div className={styles.runtimeRow} key={row.item.id}>
-              {row.targets.map((id) => (
-                <Handle
-                  key={id}
-                  id={`target:${id}`}
-                  type="target"
-                  position={Position.Left}
-                  isConnectable={false}
-                />
-              ))}
-              <button
-                type="button"
-                aria-pressed={row.targets.includes(data.selectedId ?? '')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  data.onSelect?.(row.item.id);
-                }}
-              >
-                <span style={{ paddingInlineStart: Math.min(row.item.parts.length, 4) * 8 }}>
-                  {row.item.label}
-                </span>
-                <code className={row.item.moved ? styles.runtimeMoved : undefined}>
-                  {row.item.moved ? 'Movido' : runtimeValueDescription(row.item.value)}
-                </code>
-              </button>
-              {row.pointers.map((pointer) => (
-                <Handle
-                  key={pointer.id}
-                  id={`source:${pointer.id}`}
-                  type="source"
-                  position={Position.Right}
-                  isConnectable={false}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+function TrackingEyes() {
   return (
-    <div
-      className={`${styles.node} ${styles[data.tone]} ${selected ? styles.selected : ''} ${data.inactive ? styles.inactive : ''}`}
-    >
-      <Handle type="target" position={Position.Left} isConnectable={false} />
-      <div className={styles.nodeHeader}>
-        <div>
-          <strong>{data.title}</strong>
-          <span>{data.subtitle}</span>
-        </div>
-        <small>{data.owner ? `owner: ${data.owner}` : data.state}</small>
-      </div>
-      {data.category === 'binding' ? (
-        <div className={styles.fields}>
-          {data.fields?.map((field) => (
-            <div key={field.name} title={field.description}>
-              <span>{field.name}</span>
-              <code>{field.value}</code>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          <div className={styles.bytes}>
-            {data.bytes?.slice(0, 6).map((byte, index) => (
-              <div key={index} title={`Byte ${index}: 0x${byte.toString(16).padStart(2, '0')}`}>
-                <span>[{index}]</span>
-                <strong>{byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : '·'}</strong>
-                <small>0x{byte.toString(16).padStart(2, '0')}</small>
-              </div>
-            ))}
-            {data.bytes?.length === 0 ? <p>String vacío · 0 bytes</p> : null}
-            {!data.bytes ? <p>Memoria liberada · no accesible</p> : null}
-          </div>
-          {data.bytes && data.bytes.length > 6 ? (
-            <small className={styles.more}>
-              + {data.bytes.length - 6} bytes · longitud total {data.bytes.length}
-            </small>
-          ) : null}
-        </>
-      )}
-      <div className={styles.nodeFoot}>
-        {data.inactive
-          ? data.state === 'Movido'
-            ? 'Acceso invalidado por move'
-            : 'Ya no es accesible'
-          : data.category === 'heap'
-            ? 'Contenido UTF-8 · capacidad no registrada'
-            : data.fields?.length === 3
-              ? 'Descriptor · cap no registrada'
-              : data.value}
-      </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} />
-    </div>
+    <span className={styles.eyes} aria-hidden="true">
+      <i data-eye-socket>
+        <b />
+      </i>
+      <i data-eye-socket>
+        <b />
+      </i>
+    </span>
   );
 }
-const nodeTypes = { memory: TechnicalNode };
-export default function MemoryCanvas({
+
+function MemoryTable({ id, data }: NodeProps<TableNode>) {
+  const tableId = useId();
+  const update = useUpdateNodeInternals();
+  const [moving, setMoving] = useState(false);
+  const columnCount = data.table === 'scopes' ? 3 : data.table === 'heap' ? 5 : 4;
+  useEffect(() => {
+    update(id);
+  }, [id, data.rows, data.collapsed, data.expanded, data.selectedId, moving, update]);
+  if (data.region)
+    return (
+      <section className={styles.heapRegion} aria-label="Región de memoria Heap">
+        <h2>Memoria Heap</h2>
+      </section>
+    );
+  return (
+    <article className={styles.tableCard} data-table={data.table} data-collapsed={data.collapsed}>
+      <header className={`${styles.cardHeader} table-drag-handle`}>
+        <button
+          type="button"
+          className={styles.grip}
+          aria-label={`Mover ${data.title}. Usa las flechas o abre los controles`}
+          aria-expanded={moving}
+          onClick={() => setMoving(!moving)}
+          onKeyDown={(event) => {
+            const delta: Record<string, [number, number]> = {
+              ArrowLeft: [-24, 0],
+              ArrowRight: [24, 0],
+              ArrowUp: [0, -24],
+              ArrowDown: [0, 24],
+            };
+            const amount = delta[event.key];
+            if (amount) {
+              event.preventDefault();
+              event.stopPropagation();
+              data.onMove(id, amount[0], amount[1]);
+            }
+          }}
+        >
+          <TrackingEyes />
+        </button>
+        <h2>{data.title}</h2>
+        <span className={styles.count}>
+          {data.allRows.filter((r) => !r.group && (data.table === 'scopes' || !r.parent)).length}
+        </span>
+        <button
+          type="button"
+          className={`nodrag ${styles.toggle}`}
+          aria-label={`${data.collapsed ? 'Expandir' : 'Recoger'} ${data.table === 'heap' ? data.title : `tabla de ${data.table === 'scopes' ? 'ámbitos' : 'Stack'}`}`}
+          aria-expanded={!data.collapsed}
+          onClick={() => data.onToggle(id)}
+        >
+          {data.collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+        </button>
+        {data.collapsed
+          ? data.ports.map((port) => (
+              <span className={styles.collapsedPort} key={port}>
+                <Ports id={port} active={data.activePorts} />
+              </span>
+            ))
+          : null}
+      </header>
+      {moving ? (
+        <div className={`nodrag ${styles.moveControls}`}>
+          <span>Mover tabla</span>
+          {[
+            [ArrowLeft, -80, 0, 'izquierda'],
+            [ArrowUp, 0, -80, 'arriba'],
+            [ArrowDown, 0, 80, 'abajo'],
+            [ArrowRight, 80, 0, 'derecha'],
+          ].map(([Icon, x, y, label]) => {
+            const MoveIcon = Icon as typeof ArrowLeft;
+            return (
+              <button
+                type="button"
+                key={String(label)}
+                aria-label={`Mover ${data.title} a la ${label}`}
+                onClick={() => data.onMove(id, Number(x), Number(y))}
+              >
+                <MoveIcon size={14} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      {!data.collapsed ? (
+        <table className={styles.table}>
+          <caption className="visually-hidden">{data.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                {data.table === 'scopes'
+                  ? 'Variable'
+                  : data.table === 'heap'
+                    ? 'Asignación'
+                    : 'Binding'}
+              </th>
+              {data.table === 'heap' ? (
+                <>
+                  <th scope="col">Dueño</th>
+                  <th scope="col">Len/Cap</th>
+                </>
+              ) : (
+                <th scope="col">Tipo</th>
+              )}
+              {data.table !== 'scopes' ? (
+                <th scope="col">{data.table === 'heap' ? 'Vista previa' : 'Valor / estructura'}</th>
+              ) : null}
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          {data.rows.map((row, rowIndex) => {
+            const children = data.allRows.some((r) => r.parent === row.id);
+            const expanded = data.expanded.has(row.id);
+            const detailsId = `${tableId}-details-${rowIndex}`;
+            const headerId = `${tableId}-row-${rowIndex}`;
+            const details = data.table !== 'scopes' && (row.details?.length || children);
+            return (
+              <tbody
+                key={row.id}
+                className={styles.rowGroup}
+                aria-labelledby={headerId}
+                data-selected={row.entityId === data.selectedId}
+                data-expanded={!!details && expanded}
+              >
+                <tr
+                  data-inactive={row.inactive}
+                  data-selected={row.entityId === data.selectedId}
+                  className={row.group ? styles.groupRow : undefined}
+                >
+                  <th id={headerId} scope="row" className={styles.rowName}>
+                    <Ports id={row.id} active={data.activePorts} />
+                    <div style={{ paddingInlineStart: Math.min(row.depth ?? 0, 5) * 12 }}>
+                      {details ? (
+                        <button
+                          type="button"
+                          className={`nodrag ${styles.expand}`}
+                          aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} ${data.table === 'heap' ? 'elementos' : 'campos'} de ${row.label}`}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? detailsId : undefined}
+                          onClick={() => data.onExpand(row.id)}
+                        >
+                          <ChevronDown
+                            size={13}
+                            className={expanded ? styles.rotated : undefined}
+                          />
+                        </button>
+                      ) : null}
+                      {row.group ? (
+                        <button
+                          type="button"
+                          className={`nodrag ${styles.selectRow}`}
+                          aria-expanded={!data.expanded.has(`fold:${row.id}`)}
+                          onClick={() => data.onExpand(`fold:${row.id}`)}
+                        >
+                          <ChevronDown
+                            size={13}
+                            className={
+                              data.expanded.has(`fold:${row.id}`) ? undefined : styles.rotated
+                            }
+                          />{' '}
+                          {row.label}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`nodrag ${styles.selectRow}`}
+                          aria-pressed={row.entityId === data.selectedId}
+                          onClick={() => data.onSelect(row.entityId)}
+                        >
+                          {row.label}
+                        </button>
+                      )}
+                    </div>
+                  </th>
+                  {data.table === 'heap' ? (
+                    <>
+                      <td title={row.owner}>{row.owner || '—'}</td>
+                      <td title="Longitud registrada / capacidad registrada">
+                        {row.lengthCapacity || '— / —'}
+                      </td>
+                    </>
+                  ) : (
+                    <td title={row.type}>{row.type || '—'}</td>
+                  )}
+                  {data.table !== 'scopes' ? (
+                    <td title={row.value}>
+                      <code>{row.value || '—'}</code>
+                    </td>
+                  ) : null}
+                  <td>
+                    <span className={styles.state}>{row.state}</span>
+                  </td>
+                </tr>
+                {expanded && row.details?.length && data.table !== 'scopes' ? (
+                  <tr>
+                    <td colSpan={columnCount} className={styles.detailCell}>
+                      <section
+                        id={detailsId}
+                        aria-label={`Detalles de ${row.label}`}
+                        className={styles.rowDetails}
+                      >
+                        {data.table === 'heap' ||
+                        row.details.some((field) => field.children?.length) ? (
+                          <ValueExplorer
+                            nodeId={id}
+                            ports={data.ports}
+                            activePorts={data.activePorts}
+                            key={row.id}
+                            label={row.label}
+                            fields={
+                              data.table === 'heap'
+                                ? row.details.filter(
+                                    (field) => !['Dueño', 'len', 'cap'].includes(field.name),
+                                  )
+                                : row.details
+                            }
+                          />
+                        ) : (
+                          <dl className={styles.fields}>
+                            {row.details.map((field) => (
+                              <div key={field.name}>
+                                <dt title={field.description}>{field.name}</dt>
+                                <dd>{field.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </section>
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            );
+          })}
+          {!data.rows.length ? (
+            <tbody>
+              <tr>
+                <td colSpan={columnCount} className={styles.emptyTable}>
+                  {data.table === 'heap'
+                    ? 'Sin asignaciones en este paso'
+                    : 'Sin valores en este paso'}
+                </td>
+              </tr>
+            </tbody>
+          ) : null}
+        </table>
+      ) : null}
+    </article>
+  );
+}
+
+function AdaptiveEdge(props: EdgeProps<RoutedEdge>) {
+  const { sourceX, sourceY, targetX, targetY, data } = props;
+  const path = connectionPath(
+    { x: sourceX, y: sourceY },
+    { x: targetX, y: targetY },
+    data?.sourceSide ?? 'right',
+    data?.targetSide ?? 'left',
+    data?.obstacles ?? [],
+    data?.lane ?? 0,
+  );
+  return (
+    <BaseEdge
+      id={props.id}
+      path={path}
+      markerEnd={props.markerEnd}
+      style={{ ...props.style, vectorEffect: 'non-scaling-stroke' }}
+    />
+  );
+}
+const nodeTypes = { table: MemoryTable };
+const edgeTypes = { routed: AdaptiveEdge };
+
+function MemoryCanvasContent({
   step,
   selectedId,
   reduceMotion,
@@ -151,172 +340,181 @@ export default function MemoryCanvas({
   reduceMotion: boolean;
   onSelect: (id: string | null) => void;
 }) {
-  const [flow, setFlow] = useState<ReactFlowInstance<MemoryNode> | null>(null);
-  // React Flow's controlled nodes must retain measured dimensions across renders.
-  // This is presentation state only; snapshots and their values stay immutable.
-  const [measurements, setMeasurements] = useState<
-    Record<string, { width: number; height: number }>
-  >({});
-  const container = useRef<HTMLDivElement>(null);
+  const { nodes, edges, announcement, onNodesChange, announceMove, reset, clearTableSelection } =
+    useMemoryTables(step, selectedId, onSelect);
+  const [flow, setFlow] = useState<ReactFlowInstance<TableNode, RoutedEdge> | null>(null);
   const [zoom, setZoom] = useState(1);
+  const nodesReady = useNodesInitialized();
+  const initialFit = useRef(false);
+  const [viewReady, setViewReady] = useState(false);
+  const canvas = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  useCanvasWheel(viewport, flow);
+  useTrackingEyes(canvas, reduceMotion);
   useEffect(() => {
-    if (!flow || !container.current) return;
-    const observer = new ResizeObserver(() => {
-      const { width, height } = container.current!.getBoundingClientRect();
-      // Keep the scene below the toolbar instead of vertically centering empty space.
-      // Replay preserves the camera; only a container resize resets this overview.
-      const scale = Math.max(0.25, Math.min(1, (width - 48) / 800, (height - 114) / 540));
-      void flow.setViewport({ x: 24, y: 46, zoom: scale });
-    });
-    observer.observe(container.current);
-    return () => observer.disconnect();
-  }, [flow]);
-  const scene = useMemo(() => createScene(step), [step]);
-  const nodes = useMemo(
-    () =>
-      scene.nodes.map((n) => ({
-        ...n,
-        data: { ...n.data, onSelect, selectedId },
-        measured: measurements[n.id],
-        selected: n.id === selectedId || !!selectedId?.startsWith(`${n.id}/`),
-      })),
-    [scene, selectedId, measurements, onSelect],
-  );
-  const reduced = () =>
+    if (!flow || !nodesReady || initialFit.current) return;
+    initialFit.current = true;
+    // Fit once after every table has real dimensions, rather than fitting the
+    // first ResizeObserver notification and leaving the other tables offscreen.
+    const saved = readPreference(
+      'camera',
+      null,
+      (value): value is { x: number; y: number; zoom: number } =>
+        !!value &&
+        typeof value === 'object' &&
+        'x' in value &&
+        'y' in value &&
+        'zoom' in value &&
+        boundedNumber(-1e6, 1e6)(value.x) &&
+        boundedNumber(-1e6, 1e6)(value.y) &&
+        boundedNumber(0.2, 1.75)(value.zoom),
+    );
+    void (saved ? flow.setViewport(saved) : flow.fitView({ padding: '6%', maxZoom: 1 })).then(() =>
+      setViewReady(true),
+    );
+  }, [flow, nodesReady]);
+  const duration = () =>
     reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
   return (
-    <div className={styles.canvas} ref={container}>
-      <div className={styles.flow}>
-        <ReactFlow<MemoryNode>
+    <div
+      ref={canvas}
+      className={`${styles.canvas} ${surface.surface}`}
+      data-canvas-ready={viewReady}
+      style={{ '--canvas-zoom': zoom } as CSSProperties}
+    >
+      <div ref={viewport} className={styles.flow}>
+        <ReactFlow<TableNode, RoutedEdge>
           nodes={nodes}
-          edges={scene.edges}
+          edges={edges}
           nodeTypes={nodeTypes}
-          onInit={setFlow}
-          onMoveEnd={(_, viewport) => setZoom(viewport.zoom)}
-          onNodeClick={(_, node) => {
-            if (
-              node.data.category === 'binding' ||
-              node.data.category === 'heap' ||
-              node.data.category === 'runtime'
-            )
-              onSelect(node.id);
+          edgeTypes={edgeTypes}
+          onInit={(instance) => {
+            setFlow(instance);
           }}
-          onPaneClick={() => onSelect(null)}
-          onNodesChange={(changes) => {
-            const dimensions = changes.getByType('dimensions');
-            if (dimensions.length)
-              setMeasurements((previous) => {
-                const next = { ...previous };
-                let changed = false;
-                for (const change of dimensions) {
-                  const size = change.dimensions;
-                  if (
-                    size &&
-                    (previous[change.id]?.width !== size.width ||
-                      previous[change.id]?.height !== size.height)
-                  ) {
-                    next[change.id] = size;
-                    changed = true;
-                  }
-                }
-                return changed ? next : previous;
-              });
-            const updates = changes.getByType('select');
-            const selected = updates.find((change) => change.selected);
-            if (selected) onSelect(selected.id);
-            else if (updates.length) onSelect(null);
+          onMove={(_, viewport) => setZoom(viewport.zoom)}
+          onMoveEnd={(_, viewport) => {
+            if (viewReady) writePreference('camera', viewport);
           }}
-          nodesDraggable={false}
+          onPaneClick={() => {
+            onSelect(null);
+            clearTableSelection();
+          }}
+          multiSelectionKeyCode="Shift"
+          selectionKeyCode="Shift"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') clearTableSelection();
+          }}
+          onNodeDragStop={(_, node) => announceMove(node.id)}
+          onNodesChange={onNodesChange}
           nodesConnectable={false}
+          nodesDraggable
+          zoomOnScroll={false}
+          panOnScroll={false}
+          zoomOnPinch
+          zoomActivationKeyCode="Control"
           elementsSelectable
           deleteKeyCode={null}
-          minZoom={0.25}
+          minZoom={0.2}
           maxZoom={1.75}
-          proOptions={{ hideAttribution: false }}
           ariaLabelConfig={{
-            'node.a11yDescription.default': 'Pulsa Enter para inspeccionar este elemento.',
-            'controls.zoomIn.ariaLabel': 'Acercar',
-            'controls.zoomOut.ariaLabel': 'Alejar',
+            'node.a11yDescription.default':
+              'Arrastra el encabezado o usa las flechas en Mover tabla. Mayús permite seleccionar varias tablas. Esc limpia la selección.',
           }}
         >
-          <Background variant={BackgroundVariant.Dots} color="#2B3039" gap={20} size={1} />
-          <Panel position="top-left">
-            <span className={styles.hint}>Selecciona una variable o bloque para inspeccionar</span>
+          <Panel position="top-left" className={styles.instructions}>
+            <span
+              className={styles.hint}
+              title="Rueda: vertical · Mayús + rueda: horizontal · Ctrl o ⌘ + rueda: zoom"
+            >
+              <Move size={14} aria-hidden="true" />
+              <span>
+                Arrastra las tablas para moverlas o recógelas con{' '}
+                <ChevronUp size={14} aria-hidden="true" />
+                <span className="visually-hidden">el botón de recoger</span>
+              </span>
+            </span>
           </Panel>
           <Panel position="top-right">
             <div className={styles.tools}>
               <span className={styles.zoom}>{Math.round(zoom * 100)}%</span>
+              <Button variant="icon" aria-label="Restablecer distribución" onClick={reset}>
+                <RotateCcw />
+              </Button>
               <Button
                 variant="icon"
                 aria-label="Encuadrar selección"
                 disabled={!selectedId}
                 onClick={() => {
-                  if (selectedId)
+                  const table = nodes.find((n) =>
+                    n.data.allRows.some((r) => r.entityId === selectedId),
+                  );
+                  if (table)
                     void flow?.fitView({
-                      nodes: [{ id: selectedId }],
-                      padding: '30%',
+                      nodes: [{ id: table.id }],
+                      padding: '20%',
                       maxZoom: 1,
-                      duration: reduced(),
+                      duration: duration(),
                     });
                 }}
               >
-                <Focus aria-hidden="true" />
+                <Focus />
               </Button>
               <Button
                 variant="icon"
                 aria-label="Encuadrar escena"
                 onClick={() => {
-                  void flow?.fitView({ padding: '10%', maxZoom: 1, duration: reduced() });
+                  void flow?.fitView({ padding: '6%', maxZoom: 1, duration: duration() });
                 }}
               >
-                <Scan aria-hidden="true" />
+                <Scan />
               </Button>
               <Button
                 variant="icon"
                 aria-label="Alejar"
                 onClick={() => {
-                  void flow?.zoomOut({ duration: reduced() });
+                  void flow?.zoomOut({ duration: duration() });
                 }}
               >
-                <Minus aria-hidden="true" />
+                <Minus />
               </Button>
               <Button
                 variant="icon"
                 aria-label="Acercar"
                 onClick={() => {
-                  void flow?.zoomIn({ duration: reduced() });
+                  void flow?.zoomIn({ duration: duration() });
                 }}
               >
-                <Plus aria-hidden="true" />
+                <Plus />
               </Button>
             </div>
           </Panel>
         </ReactFlow>
       </div>
-      {step.bindings.length === 0 &&
-      !step.runtime?.stack.frames.some((frame) => frame.locals.length) &&
-      !step.runtime?.heap.locations.length ? (
-        <div className={styles.empty}>
-          {step.events.some((event) => event.kind === 'end')
-            ? 'La ejecución terminó.'
-            : 'Todo empieza en main().'}
-          <br />
-          <span>
-            {step.events.some((event) => event.kind === 'end')
-              ? 'No quedan valores activos. Puedes retroceder para inspeccionarlos.'
-              : 'Avanza un paso para ver la primera variable en el stack.'}
-          </span>
-        </div>
-      ) : null}
+      <div className="visually-hidden" aria-live="polite">
+        {announcement}
+      </div>
       <div className={styles.legend}>
+        <span>
+          <i /> Binding
+        </span>
         <span>
           <i /> Propiedad
         </span>
         <span>
-          <i /> {step.runtime ? 'Puntero observado' : 'Préstamo'}
+          <i /> Referencia
         </span>
         <span>Ubicaciones simbólicas</span>
       </div>
     </div>
   );
 }
+
+const MemoryCanvas = memo(function MemoryCanvas(props: Parameters<typeof MemoryCanvasContent>[0]) {
+  return (
+    <ReactFlowProvider>
+      <MemoryCanvasContent {...props} />
+    </ReactFlowProvider>
+  );
+});
+
+export default MemoryCanvas;

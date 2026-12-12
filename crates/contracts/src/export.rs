@@ -141,6 +141,7 @@ pub fn generated_files() -> Result<Vec<GeneratedFile>, serde_json::Error> {
                 "snapshots": limits::SNAPSHOTS,
                 "stdoutBytes": limits::DIDACTIC_STDOUT_BYTES,
                 "traceBytes": limits::TRACE_BYTES,
+                "responseBytes": limits::WORKER_OUTPUT_BYTES,
             }))?,
         },
     ])

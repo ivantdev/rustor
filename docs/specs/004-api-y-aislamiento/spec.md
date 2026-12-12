@@ -2,7 +2,20 @@
 
 Responsable: B para API/runner/job; C para imágenes/unidades. Revisión cruzada: A para comando de compilación, B+C para ciclo de vida. Tareas: B1-MOVE, B1-CORE, C4-MOVE, C4-CORE. Estado: [tablero](../tareas.md).
 
-## Resultado y contexto
+## Actualización autorizada — contenedor único
+
+Iván sustituye el despliegue de ADR-005 por un contenedor único con web/API/supervisor internos y workers como procesos. Esta actualización prevalece sobre los AC de Podman históricos que se conservan abajo para trazabilidad. Rutas: `crates/api`, `crates/runner`, `crates/job`, health de contratos, Dockerfile/Compose e infraestructura. No cambia el lenguaje ni el protocolo de análisis/trazas.
+
+Criterios vigentes del cambio:
+
+- **S04-P01:** arranque con Docker Compose en macOS/Linux, sin Podman, systemd, runner ni socket del motor en el host. Un contenedor sirve web y API.
+- **S04-P02:** worker real por análisis; un trabajo activo, cuatro en cola; fuente/stdin/revisión y errores conservados. Probe real de compilación/interpretación antes de health 200.
+- **S04-P03:** directorio temporal exclusivo y grupo de procesos por trabajo; cancelación/desconexión/deadline/salida excesiva terminan descendientes y limpian antes de liberar el cupo. Shutdown/reinicio no reutilizan archivos del trabajo anterior.
+- **S04-P04:** imagen sin root, raíz readonly, sin privilegios ni bind mounts del host; CPU/memoria/PIDs/tmpfs globales configurados. Límites de archivo, descriptores y CPU en el worker; no se afirman cuotas ni aislamiento por trabajo que ya no existen.
+- **S04-P05:** salud y documentación identifican `supervised_processes`, disponibilidad real y alcance de uso controlado. Sin código ni stdout en logs. Fallos del worker o limpieza no confirmada se comunican y no generan traza válida.
+- **S04-P06:** pruebas de worker/API reales para move, error de compilación, MIR/struct y stdin; regresiones de admisión/cancelación/timeout/procesos descendientes, estáticos y arranque/parada del contenedor. Evidencia distingue fixtures de ejecución real.
+
+## Resultado y contexto histórico
 
 Una petición de análisis crea trabajo acotado fuera del contenedor público. La API devuelve errores distinguibles y la cancelación termina el contenedor, no solo la espera HTTP.
 

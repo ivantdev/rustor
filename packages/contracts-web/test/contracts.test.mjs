@@ -109,6 +109,20 @@ test('validates generic MIR runtime values, pointer bases, IDs, stdin offsets an
   };
   assert.deepEqual(await readTrace(runtimeTrace), runtimeTrace);
 
+  const scoped = structuredClone(runtimeTrace);
+  const scopedFrame = scoped.snapshots[1].runtime.stack.frames[0];
+  scopedFrame.scopes = [
+    { id: 'for:outer', name: 'for', parentId: null, span: { start: 0, end: runtimeTrace.source.length } },
+    { id: 'for:inner', name: 'for', parentId: 'for:outer', span: { start: 0, end: 2 } },
+  ];
+  scopedFrame.locals[0].scopeId = 'for:inner';
+  assert.deepEqual(await readTrace(scoped), scoped);
+  scopedFrame.scopes[0].parentId = 'for:inner';
+  assert.equal(await readTrace(scoped), null, 'scope cycles are rejected');
+  scopedFrame.scopes[0].parentId = null;
+  scopedFrame.locals[0].scopeId = 'missing';
+  assert.equal(await readTrace(scoped), null, 'unknown local scope is rejected');
+
   const badHeapPointer = structuredClone(runtimeTrace);
   badHeapPointer.snapshots[1].runtime.stack.frames[0].locals[0].value.value.fields[0][1].value.path.segment = {
     type: 'Heap', value: { index: 3 },

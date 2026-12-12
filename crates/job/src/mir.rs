@@ -254,15 +254,13 @@ pub fn analyze(
     if !binary.is_absolute() {
         return Err(WorkerFailure::Unavailable);
     }
-    std::fs::write("/work/main.rs", source).map_err(|_| WorkerFailure::Limit)?;
+    let work = std::env::current_dir().map_err(|_| WorkerFailure::Unavailable)?;
+    std::fs::write(work.join("main.rs"), source).map_err(|_| WorkerFailure::Limit)?;
     let data = serde_json::to_vec(&serde_json::json!({"stdin":input.request.stdin}))
         .map_err(|_| WorkerFailure::Internal)?;
-    std::fs::write("/work/stdin.json", data).map_err(|_| WorkerFailure::Limit)?;
+    std::fs::write(work.join("stdin.json"), data).map_err(|_| WorkerFailure::Limit)?;
     let mut command = Command::new(binary);
-    command
-        .current_dir("/work")
-        .env_clear()
-        .env("TMPDIR", "/work");
+    command.current_dir(&work).env_clear().env("TMPDIR", &work);
     for key in ["LD_LIBRARY_PATH", "RUSTOR_MIRI_SYSROOT"] {
         if let Some(value) = std::env::var_os(key) {
             command.env(key, value);
@@ -282,8 +280,8 @@ pub fn analyze(
         ProcessError::Spawn(_) => WorkerFailure::Unavailable,
         _ => WorkerFailure::Internal,
     })?;
-    let _ = std::fs::remove_file("/work/main.rs");
-    let _ = std::fs::remove_file("/work/stdin.json");
+    let _ = std::fs::remove_file(work.join("main.rs"));
+    let _ = std::fs::remove_file(work.join("stdin.json"));
     let result: Output =
         serde_json::from_slice(&output.stdout).map_err(|_| WorkerFailure::Internal)?;
     let index = SourceIndex::new(source).map_err(|_| WorkerFailure::Limit)?;

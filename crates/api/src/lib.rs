@@ -1,3 +1,5 @@
+pub mod static_files;
+
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -182,8 +184,8 @@ async fn health(State(socket): State<Arc<PathBuf>>) -> Response {
         .flatten();
     let runner_available = status.is_some();
     let profile = status.flatten().filter(Versions::valid);
-    let podman_profile_verified = profile.is_some();
-    let status = if podman_profile_verified {
+    let execution_ready = profile.is_some();
+    let status = if execution_ready {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
@@ -202,7 +204,8 @@ async fn health(State(socket): State<Arc<PathBuf>>) -> Response {
             .map(|versions| versions.model_version.clone()),
         compiler_version: profile.map(|versions| versions.compiler_version),
         runner_available,
-        podman_profile_verified,
+        execution_ready,
+        execution_mode: rustor_contracts::api::ExecutionMode::SupervisedProcesses,
     };
     no_store((status, Json(response)).into_response())
 }
@@ -245,7 +248,7 @@ fn error(code: ErrorCode, request_id: &str) -> Response {
         ),
         ErrorCode::RunnerUnavailable => (
             StatusCode::SERVICE_UNAVAILABLE,
-            "El servicio de análisis aislado no está disponible.",
+            "El servicio de análisis no está disponible.",
         ),
         ErrorCode::AnalysisTimeout => (
             StatusCode::GATEWAY_TIMEOUT,

@@ -1,0 +1,28 @@
+.surface {
+  position: relative;
+  isolation: isolate;
+  background-image: radial-gradient(#a9b2c020 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(#a9b2c065 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(
+    circle 190px at var(--pointer-x, -999px) var(--pointer-y, -999px),
+    #000,
+    transparent
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface::before {
+    display: none;
+  }
+}
+:global([data-motion='reduce']) .surface::before {
+  display: none;
+}

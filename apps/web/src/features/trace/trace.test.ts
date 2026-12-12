@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { createScene } from '@/features/memory/scene';
+import { createTableModel } from '@/features/memory/tableModel';
 import borrow from '@/fixtures/borrow.json';
 import move from '@/fixtures/move.json';
 
@@ -152,21 +152,27 @@ describe('trace boundary and immutable playback', () => {
 describe('memory meaning', () => {
   it('moves ownership to s2 without reallocating or drawing a live arrow from s1', async () => {
     const trace = await parseTrace(move);
-    const scene = createScene(trace.snapshots[2]!, true);
-    expect(scene.edges.map((e) => [e.source, e.target])).toEqual([['binding:s2', 'heap:1']]);
-    expect(scene.nodes.some((n) => n.id === 'binding:s1' && n.data.state === 'Movido')).toBe(true);
+    const scene = createTableModel(trace.snapshots[2]!);
+    expect(
+      scene.links.filter((e) => e.kind === 'owner').map((e) => [e.sourceRow, e.targetRow]),
+    ).toEqual([['binding:s2', 'heap:1']]);
+    expect(scene.rows.stack.some((n) => n.id === 'binding:s1' && n.state === 'Movido')).toBe(true);
   });
-  it('removes ownership edges at free/scope exit and can hide history', async () => {
+  it('removes ownership edges at free/scope exit', async () => {
     const trace = await parseTrace(move);
-    expect(createScene(trace.snapshots[3]!, true).edges).toEqual([]);
-    expect(createScene(trace.snapshots[4]!, false).nodes).toEqual([]);
+    expect(createTableModel(trace.snapshots[3]!).links).toEqual([]);
+    expect(createTableModel(trace.snapshots[4]!).links).toEqual([]);
   });
   it('points a borrow at a binding and ends the edge at last use, preserving the binding', async () => {
     const trace = await parseTrace(borrow);
-    expect(createScene(trace.snapshots[2]!, true).edges.map((e) => [e.source, e.target])).toEqual([
-      ['binding:r', 'binding:x'],
-    ]);
-    expect(createScene(trace.snapshots[3]!, true).edges).toEqual([]);
+    expect(
+      createTableModel(trace.snapshots[2]!)
+        .links.filter((e) => e.kind === 'loan')
+        .map((e) => [e.sourceRow, e.targetRow]),
+    ).toEqual([['binding:r', 'binding:x']]);
+    expect(createTableModel(trace.snapshots[3]!).links.filter((e) => e.kind === 'loan')).toEqual(
+      [],
+    );
     expect(trace.snapshots[3]!.bindings.find((b) => b.name === 'r')?.state).toBe('live');
   });
 });

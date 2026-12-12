@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke real de API/runner/Podman con fixtures confiables del repositorio."""
+"""Smoke real de API/supervisor/worker con fixtures confiables del repositorio."""
 
 import hashlib
 import json
@@ -9,11 +9,12 @@ from urllib.request import Request, urlopen
 
 
 root = Path(__file__).resolve().parents[2]
-base = "http://127.0.0.1:" + os.environ.get("RUSTOR_WEB_PORT", "8088")
+base = os.environ.get("RUSTOR_VERIFY_URL", "http://127.0.0.1:" + os.environ.get("RUSTOR_WEB_PORT", "8088"))
 with urlopen(base + "/api/v1/health", timeout=20) as response:
     health = json.load(response)
-assert health["podmanProfileVerified"] is True, health
-print("health: 200, profile verified")
+assert health["executionMode"] == "supervised_processes", health
+assert health["executionReady"] is True, health
+print("health: 200, supervised worker ready")
 
 cases = [
     ("move", "examples/language/t02-move-string-multilinea/input.rs", "trace", None),

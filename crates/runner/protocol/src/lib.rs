@@ -14,9 +14,6 @@ use uuid::Uuid;
 pub const REQUEST_BYTES: usize = limits::SOURCE_BYTES * 6 + 2048;
 pub const REPLY_BYTES: usize = limits::WORKER_OUTPUT_BYTES + 2048;
 pub const CONTROL_BYTES: usize = 1024;
-pub const WORKER_UID: u32 = 10_001;
-pub const WORKER_GID: u32 = 10_001;
-pub const SWAP_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(
@@ -80,14 +77,6 @@ pub struct WorkerRequest {
     pub request: AnalyzeRequest,
     pub job_id: Uuid,
     pub deadline_unix_ms: u64,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ProfileProbe {
-    pub versions: Versions,
-    pub selinux_confined: bool,
-    pub apparmor_confined: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]

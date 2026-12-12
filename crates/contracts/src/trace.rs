@@ -97,6 +97,17 @@ pub struct RuntimeFrame {
     pub name: String,
     pub location: Option<Span>,
     pub locals: Vec<RuntimeLocal>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<RuntimeScope>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RuntimeScope {
+    pub id: String,
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
@@ -105,6 +116,8 @@ pub struct RuntimeLocal {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub name: String,
+    #[serde(default, rename = "scopeId", skip_serializing_if = "Option::is_none")]
+    pub scope_id: Option<String>,
     pub value: RuntimeValue,
     pub moved_paths: Vec<Vec<RuntimePathPart>>,
 }

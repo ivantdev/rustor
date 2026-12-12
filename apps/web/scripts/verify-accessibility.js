@@ -1,10 +1,14 @@
 // Playwright CLI: run-code --filename=apps/web/scripts/verify-accessibility.js
 // Run from the repository root. Automated checks complement manual keyboard use.
 async (page) => {
+  await page.setViewportSize({ width: 1440, height: 1024 });
   await page.goto('http://127.0.0.1:4173');
   await page.locator('.react-flow').waitFor();
   await page.getByRole('slider', { name: 'Índice del paso' }).fill('2');
-  await page.addScriptTag({ path: 'apps/web/node_modules/axe-core/axe.min.js' });
+  // Load the audit script as a same-origin review asset; keep production CSP intact.
+  await page.route('**/__axe-check.js', route => route.fulfill({ path: 'apps/web/node_modules/axe-core/axe.min.js', contentType: 'text/javascript' }));
+  await page.addScriptTag({ url: '/__axe-check.js' });
+  await page.unroute('**/__axe-check.js');
   const reports = [];
   const inspect = async (view) => {
     const result = await page.evaluate(async () => {
@@ -18,18 +22,17 @@ async (page) => {
   await inspect('desktop-memory');
   await page.getByRole('textbox', { name: 'Código Rust' }).focus();
   await inspect('single-editable-source');
-  await page.getByRole('tab', { name: 'Relaciones', exact: true }).click();
-  await inspect('inspector-relations');
-  await page.getByRole('tab', { name: 'Historial', exact: true }).click();
-  await inspect('inspector-history');
-  await page.getByRole('tab', { name: 'Propiedades', exact: true }).click();
+  await page.getByRole('button', { name: 'Mostrar campos de s2', exact: true }).click();
+  await inspect('expanded-stack-fields');
+  await page.getByRole('tab', { name: 'Lifetimes', exact: true }).click();
+  await inspect('lifetimes');
   await page.getByRole('tab', { name: /Diagnósticos/ }).click();
   await inspect('diagnostics');
-  await page.getByRole('tab', { name: 'Eventos', exact: true }).click();
-  await inspect('events');
-  await page.getByRole('tab', { name: /Consola \(stdout\)/ }).click();
-  await page.getByRole('tab', { name: 'Vista textual', exact: true }).click();
-  await inspect('desktop-textual');
+  await page.getByRole('tab', { name: 'Input', exact: true }).click();
+  await inspect('input');
+  await page.getByRole('tab', { name: 'Consola', exact: true }).click();
+  await page.getByRole('tab', { name: 'Memoria', exact: true }).click();
+  await inspect('desktop-memory-console');
   await page.getByRole('button', { name: 'Ayuda de Rustor' }).click();
   await inspect('help-dialog');
   await page.keyboard.press('Escape');
@@ -40,7 +43,7 @@ async (page) => {
   await inspect('small-mobile-memory');
   await page.setViewportSize({ width: 1440, height: 1024 });
   await page.getByRole('textbox', { name: 'Código Rust' }).fill('fn main() { let changed = 9; }');
-  await inspect('changed-code-with-suspended-replay');
+  await inspect('changed-code-with-previous-result');
   await page.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
   await inspect('restored-code');
   return reports;

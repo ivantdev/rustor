@@ -380,6 +380,12 @@
       ],
       "type": "string"
     },
+    "ExecutionMode": {
+      "enum": [
+        "supervised_processes"
+      ],
+      "type": "string"
+    },
     "Frame": {
       "additionalProperties": false,
       "properties": {
@@ -414,6 +420,12 @@
         "contractVersion": {
           "$ref": "#/definitions/ContractVersion"
         },
+        "executionMode": {
+          "$ref": "#/definitions/ExecutionMode"
+        },
+        "executionReady": {
+          "type": "boolean"
+        },
         "grammarRevision": {
           "type": [
             "string",
@@ -425,9 +437,6 @@
             "string",
             "null"
           ]
-        },
-        "podmanProfileVerified": {
-          "type": "boolean"
         },
         "runnerAvailable": {
           "type": "boolean"
@@ -444,7 +453,8 @@
         "modelVersion",
         "compilerVersion",
         "runnerAvailable",
-        "podmanProfileVerified"
+        "executionReady",
+        "executionMode"
       ],
       "type": "object"
     },
@@ -655,6 +665,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/definitions/RuntimeScope"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -707,6 +723,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "scopeId": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "value": {
           "$ref": "#/definitions/RuntimeValue"
@@ -806,6 +828,33 @@
           "type": "object"
         }
       ]
+    },
+    "RuntimeScope": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "span": {
+          "$ref": "#/definitions/Span"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "parentId",
+        "span"
+      ],
+      "type": "object"
     },
     "RuntimeSegment": {
       "oneOf": [

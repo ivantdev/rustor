@@ -6,9 +6,9 @@
 flowchart TD
     E[Editor CodeMirror] --> W[Web Worker: ANTLR y Visitor]
     W --> L[Diagnóstico local y AST de inspección]
-    E -->|source + revision| API[Contenedor API Rust: Axum y Tokio]
-    API --> H[Runner privado Rust en el host]
-    H --> J[Contenedor Podman efímero por análisis]
+    E -->|source + revision| API[Web y API Rust: Axum y Tokio]
+    API --> H[Supervisor interno del contenedor]
+    H --> J[Proceso worker por análisis]
     J --> P[Parser Rust con syn y allowlist]
     P --> R[rustc: metadata y diagnósticos]
     R -->|aceptado| M[Motor didáctico Rust dentro del trabajo]
@@ -25,7 +25,7 @@ El navegador usa ANTLR TypeScript para dar respuesta inmediata y el job usa `syn
 
 1. Validar formato, tamaño y admisión de la petición.
 2. Conservar el texto exacto, calcular SHA-256 de sus bytes UTF-8 y crear identificadores de petición/análisis.
-3. Pedir al runner un trabajo Podman efímero; dentro de él, parsear con el adaptador Rust, construir AST y posiciones normalizadas.
+3. Pedir al supervisor interno un proceso worker efímero; dentro de él, parsear con el adaptador Rust, construir AST y posiciones normalizadas.
 4. Rechazar nodos/combinaciones fuera del subconjunto, incluyendo macros y atributos no admitidos.
 5. Compilar el mismo texto dentro del trabajo, con nombre de archivo y argumentos fijados por el servicio.
 6. Si `rustc` rechaza, normalizar sus diagnósticos y terminar sin traza válida.
@@ -64,7 +64,7 @@ El estado del reproductor separa `trace`, `cursor`, `viewport` y `selection`. La
 
 Al editar el código, la traza anterior permanece vinculada a una copia interna de la fuente analizada. El único editor sigue mostrando el texto nuevo; el diagrama y la reproducción anterior se suspenden hasta aceptar un análisis válido o restaurar explícitamente el código anterior en ese mismo editor. Sus posiciones nunca resaltan el borrador nuevo como si correspondieran a él. Al aceptar una traza nueva, se cambian fuente analizada y cursor de manera atómica y se muestra el primer estado con valores o salida, conservando el paso inicial para navegar.
 
-Cada trabajo local/remoto incluye `clientRevision`; se ignoran respuestas de una revisión anterior cuando ya existe una solicitud más reciente. Cancelar una petición con AbortController no basta para parar el servidor: este debe propagar la cancelación al runner y confirmar la eliminación del contenedor de análisis completo. Un timeout de HTTP o un Future cancelado no demuestra que haya terminado el cálculo.
+Cada trabajo local/remoto incluye `clientRevision`; se ignoran respuestas de una revisión anterior cuando ya existe una solicitud más reciente. Cancelar una petición con AbortController no basta para parar el servidor: este debe propagar la cancelación al runner y confirmar la terminación del grupo de procesos y eliminación del temporal. Un timeout de HTTP o un Future cancelado no demuestra que haya terminado el cálculo.
 
 ## Espacio visual
 
@@ -92,17 +92,16 @@ crates/language/           Adaptador Rust con syn, normalización y allowlist
 crates/engine/             Valores, scopes, operaciones y snapshots en Rust
 crates/compiler/           Adaptador rustc y normalización de diagnósticos
 crates/job/                Worker aislado: parser, compilador y motor
-crates/runner/             Servicio privado del host y control fijo de Podman
+crates/runner/             Supervisor interno y control de grupos de procesos
 crates/runner/protocol/    Protocolo privado compartido por API, runner y job
 packages/language-web/     .g4, bases, generados y Visitor ANTLR TypeScript
 packages/contracts-web/    JSON Schema y tipos TypeScript generados; validación Ajv
-infra/containers/          Containerfiles API/job y perfil fijo de aislamiento
-infra/systemd/             Quadlet API y unidad del runner privado
+infra/containers/          Arranque Compose, documentación y smokes
 examples/                  Entradas y salidas de aceptación
 docs/                      Contexto, arquitectura, investigación y requisitos comunes
 docs/specs/                Entregas, AC, tareas, evidencias y plan de implementación
 ```
 
-Cargo agrupa los crates Rust y pnpm los paquetes web. El motor consume el AST de contratos; el frontend usa los tipos y validadores generados desde Rust. La API habla con el runner, que controla Podman. El job ejecuta el parser, el compilador y el motor en el contenedor. El [tablero](../specs/tareas.md) registra la verificación de cada componente.
+Cargo agrupa los crates Rust y pnpm los paquetes web. El motor consume el AST de contratos; el frontend usa los tipos y validadores generados desde Rust. La API inicia un supervisor interno que controla procesos dentro del contenedor. El job ejecuta el parser, el compilador y el motor en el contenedor. El [tablero](../specs/tareas.md) registra la verificación de cada componente.
 
 El protocolo privado del runner admite fuente, revisión y deadline, y cancelación de IDs internos. No admite comandos, rutas o configuración del contenedor. El detalle de aislamiento y presupuestos está en [operación](operacion-backend.md).

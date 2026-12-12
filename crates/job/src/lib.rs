@@ -1,6 +1,5 @@
 mod adapters;
 mod mir;
-mod profile;
 
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
@@ -11,8 +10,7 @@ use rustor_contracts::diagnostic::{Diagnostic, DiagnosticOrigin, Severity};
 use rustor_contracts::{json_len_within, limits, ContractError, CONTRACT_VERSION};
 use rustor_engine::{interpret, ModelError, TraceMetadata, MODEL_VERSION};
 use rustor_runner_protocol::{
-    remaining, unix_millis, ProfileProbe, Versions, WorkerFailure, WorkerRequest, WorkerResult,
-    REQUEST_BYTES,
+    remaining, unix_millis, Versions, WorkerFailure, WorkerRequest, WorkerResult, REQUEST_BYTES,
 };
 
 pub use adapters::SynLanguage;
@@ -53,7 +51,7 @@ impl<L: Language, C: Compiler> Job<L, C> {
         let output = io::stdout().lock();
         match mode {
             "probe" => {
-                let probe = self.profile()?;
+                let probe = self.checked_versions()?;
                 let input = WorkerRequest {
                     request: AnalyzeRequest {
                         contract_version: CONTRACT_VERSION,
@@ -70,12 +68,12 @@ impl<L: Language, C: Compiler> Job<L, C> {
                     deadline_unix_ms: unix_millis() + limits::JOB_TIME.as_millis() as u64,
                 };
                 if !matches!(self.execute(&input), Ok(WorkerResult::Trace { .. })) {
-                    return Err(io::Error::other("falló el análisis de prueba del perfil"));
+                    return Err(io::Error::other("falló el análisis de prueba del worker"));
                 }
                 write_result(output, &probe, REQUEST_BYTES)
             }
             "analyze" => {
-                if self.profile().is_err() {
+                if self.checked_versions().is_err() {
                     return write_result(
                         output,
                         &WorkerResult::Failed {
@@ -223,7 +221,7 @@ impl<L: Language, C: Compiler> Job<L, C> {
         }
     }
 
-    fn profile(&self) -> io::Result<ProfileProbe> {
+    fn checked_versions(&self) -> io::Result<Versions> {
         let versions = self.versions();
         if !versions.valid()
             || versions.grammar_revision.starts_with("PENDING_")
@@ -233,12 +231,7 @@ impl<L: Language, C: Compiler> Job<L, C> {
                 "faltan las versiones efectivas del worker",
             ));
         }
-        let (selinux_confined, apparmor_confined) = profile::verify()?;
-        Ok(ProfileProbe {
-            versions,
-            selinux_confined,
-            apparmor_confined,
-        })
+        Ok(versions)
     }
 }
 

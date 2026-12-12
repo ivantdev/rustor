@@ -103,9 +103,8 @@ export function StdinEditor({ value, byteCount, onChange }: Props) {
       />
       <small id="workspace-stdin-help">
         Opcional · {byteCount} / 16 KiB UTF-8.
-        {byteCount > 16 * 1024 ? ' Reduce la entrada para poder analizar.' : ''} Conserva CRLF/LF al
-        pegar; las líneas nuevas siguen el salto más cercano (LF si está vacío). No es una consola
-        interactiva.
+        {byteCount > 16 * 1024 ? ' Reduce la entrada para poder analizar.' : ''} Se envía al
+        analizar; al agotarse devuelve EOF.
       </small>
     </div>
   );

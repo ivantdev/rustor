@@ -16,5 +16,10 @@ uuid.workspace = true
 syn = { workspace = true, features = ["visit"] }
 proc-macro2.workspace = true
 
+rustix.workspace = true
+
 [dev-dependencies]
+rustor-runner.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
 tempfile.workspace = true

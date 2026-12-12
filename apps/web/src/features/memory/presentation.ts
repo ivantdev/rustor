@@ -1,4 +1,4 @@
-import type { Allocation, Binding, Snapshot, Trace } from '@rustor/contracts-web';
+import type { Allocation, Binding, Snapshot } from '@rustor/contracts-web';
 
 export type MemoryField = { name: string; value: string; description: string };
 export const utf8Bytes = (content: string) => Array.from(new TextEncoder().encode(content));
@@ -74,57 +74,13 @@ export function allocationExplanation(allocation: Allocation, step: Snapshot): s
     ? 'La asignación se liberó. Su contenido ya no se puede leer; el identificador queda como registro del paso.'
     : `Estos son los bytes UTF-8 del String que posee ${allocation.ownerBindingId ? bindingName(step, allocation.ownerBindingId) : 'su propietario'}. El descriptor permanece en el stack.`;
 }
-export function entityHistory(trace: Trace, id: string) {
-  return trace.snapshots.flatMap((step) =>
-    step.events
-      .filter((event) => {
-        // Ownership events name bindings. Relate them to an allocation through the
-        // actual current/previous snapshot, including a value invalidated by drop.
-        const ownsSelection = (bindingId: string) =>
-          [step, trace.snapshots[step.index - 1]].some((snapshot) =>
-            snapshot?.bindings.some(
-              (binding) =>
-                binding.id === bindingId &&
-                binding.value?.kind === 'string' &&
-                binding.value.allocationId === id,
-            ),
-          );
-        switch (event.kind) {
-          case 'declare':
-          case 'write':
-          case 'drop':
-            return event.bindingId === id || ownsSelection(event.bindingId);
-          case 'copy':
-          case 'move':
-            return (
-              event.fromBindingId === id ||
-              event.toBindingId === id ||
-              ownsSelection(event.fromBindingId) ||
-              ownsSelection(event.toBindingId)
-            );
-          case 'clone':
-            return (
-              event.fromBindingId === id || event.toBindingId === id || event.allocationId === id
-            );
-          case 'borrow_start':
-            return (
-              event.referenceBindingId === id || event.targetBindingId === id || event.loanId === id
-            );
-          case 'borrow_end':
-            return (
-              event.loanId === id ||
-              step.loans.some(
-                (loan) =>
-                  loan.id === event.loanId &&
-                  (loan.referenceBindingId === id || loan.targetBindingId === id),
-              )
-            );
-          case 'free':
-            return event.allocationId === id;
-          default:
-            return false;
-        }
-      })
-      .map((event) => ({ index: step.index, event })),
-  );
-}
+export const stateLabel = (state: string) =>
+  ({
+    live: 'Vivo',
+    moved: 'Movido',
+    dropped: 'Destruido',
+    allocated: 'Asignado',
+    freed: 'Liberado',
+    active: 'Activo',
+    ended: 'Terminado',
+  })[state] ?? state;

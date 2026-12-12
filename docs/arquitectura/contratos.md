@@ -65,7 +65,7 @@ Ambas variantes incluyen `contractVersion`, `requestId`, `clientRevision`, `sour
 
 ### GET `/api/v1/health`
 
-Devuelve `serviceVersion`, `contractVersion`, `grammarRevision`, `backendParserRevision`, `modelVersion`, `compilerVersion`, `runnerAvailable` y `podmanProfileVerified`. Las cuatro versiones del worker son nulas si no hay un perfil verificado. Devuelve HTTP 503 si no puede admitir análisis por indisponibilidad del runner o del perfil.
+Devuelve `serviceVersion`, `contractVersion`, `grammarRevision`, `backendParserRevision`, `modelVersion`, `compilerVersion`, `runnerAvailable`, `executionMode: "supervised_processes"` y `executionReady`. Las cuatro versiones del worker son nulas si no hay un worker/toolchain verificado. Devuelve HTTP 503 si no puede admitir análisis por indisponibilidad del supervisor interno o del worker.
 
 ### Errores de transporte/servicio
 
@@ -184,3 +184,7 @@ Las identidades referidas pueden aparecer en el snapshot actual o en uno anterio
 El [ejemplo completo de move](ejemplos/traza-move.json) conserva los marcadores de la fase de diseño. Las trazas del worker identifican la versión de ANTLR, las revisiones de la gramática original y del lexer de Rustor, y la versión del adaptador Rust.
 
 El paquete `@rustor/contracts-web` expone `isAnalyzeRequest`, `isDiagnostic`, `isProgram`, `readTrace` y `readAnalyzeResponse`. Pasar el texto original a los validadores de posiciones. La lectura de una traza comprueba el SHA-256 de los bytes UTF-8 con Web Crypto, disponible en HTTPS y en `localhost`. El consumidor compara la revisión recibida con la solicitud activa antes de publicar la traza.
+
+El presupuesto de traza vigente es 16 MiB y el envelope de respuesta admite 17 MiB (12 de diciembre de 2026); los metadatos exportados incluyen `traceBytes` y `responseBytes`. Se conserva la estructura y versión 0.2 y la compatibilidad 0.1. Importación, validación y lectura HTTP aplican los mismos metadatos generados.
+
+Actualización posterior del 12 de diciembre por Iván: traza 64 MiB y respuesta 65 MiB. El runtime 0.2 admite ámbitos léxicos opcionales por frame y `scopeId` opcional por local, con sus IDs/parentesco/rangos validados; la ausencia de estos campos conserva compatibilidad con trazas anteriores.

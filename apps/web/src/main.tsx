@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { parseTrace } from '@/features/trace/validation';
+import { restoreAnalysis } from '@/features/workspace/storage';
 import move from '@/fixtures/move.json';
 import { WorkspacePage } from '@/pages/WorkspacePage';
 
@@ -19,11 +20,14 @@ const keyboardReady = Object.hasOwn(HTMLElement.prototype, 'focusGroup')
       polyfillBodyAndObserve();
     });
 keyboardReady
-  .then(() => parseTrace(move))
-  .then((trace) => {
+  .then(() => Promise.all([parseTrace(move), restoreAnalysis()]))
+  .then(([fallback, saved]) => {
     root.render(
       <StrictMode>
-        <WorkspacePage initialTrace={trace} />
+        <WorkspacePage
+          initialTrace={saved?.trace ?? fallback}
+          initialProvenance={saved?.provenance}
+        />
       </StrictMode>,
     );
   })
@@ -31,7 +35,9 @@ keyboardReady
     root.render(
       <main>
         <h1>No se pudo cargar Rustor</h1>
-        <p>No se pudo preparar la interfaz o validar la demo inicial. Vuelve a cargar la página.</p>
+        <p>
+          No se pudo preparar la interfaz o validar el ejemplo inicial. Vuelve a cargar la página.
+        </p>
       </main>,
     );
   });

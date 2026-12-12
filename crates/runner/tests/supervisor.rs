@@ -193,8 +193,6 @@ async fn admission_is_global_and_queue_wait_expires() {
     let mut server = Server::start().await;
     let (first, a) = server.accepted(10_000).await;
     assert_eq!(server.event().await, Event::Active(a));
-    let (second, b) = server.accepted(10_000).await;
-    assert_eq!(server.event().await, Event::Active(b));
     let mut queued = Vec::new();
     for _ in 0..4 {
         queued.push(server.accepted(10_000).await.0);
@@ -215,7 +213,7 @@ async fn admission_is_global_and_queue_wait_expires() {
         ));
     }
     assert!(server.events.try_recv().is_err());
-    drop((first, second));
+    drop(first);
     server.finish().await;
 }
 
@@ -224,8 +222,6 @@ async fn only_the_job_connection_can_cancel_and_capacity_returns_after_cleanup()
     let mut server = Server::start().await;
     let (first, a) = server.accepted(10_000).await;
     assert_eq!(server.event().await, Event::Active(a));
-    let (second, b) = server.accepted(10_000).await;
-    assert_eq!(server.event().await, Event::Active(b));
     let (mut third, c) = server.accepted(10_000).await;
     send(&mut third, &Request::Cancel { job_id: a }, CONTROL_BYTES)
         .await
@@ -247,7 +243,7 @@ async fn only_the_job_connection_can_cancel_and_capacity_returns_after_cleanup()
     assert_eq!(server.event().await, Event::Cancelling(c));
     server.cleanup.add_permits(1);
     assert_eq!(server.event().await, Event::Cleaned(c));
-    drop((second, third));
+    drop(third);
     server.finish().await;
 }
 
@@ -273,7 +269,7 @@ async fn deadline_fires_and_shutdown_cancels_active_work() {
 }
 
 #[tokio::test]
-async fn concurrent_health_reads_verified_profile_without_podman_checks() {
+async fn concurrent_health_reads_verified_profile_without_spawning_workers() {
     let server = Server::start().await;
     let mut checks = Vec::new();
     for _ in 0..8 {

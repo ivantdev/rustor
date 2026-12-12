@@ -51,6 +51,23 @@ pub fn locate_address_in_type<'tcx>(
     mplace: MPlaceTy<'tcx>,
     target: Size,
 ) -> InterpResult<'tcx, Vec<PlaceElem<'tcx>>> {
+    // Unsized allocations (Box<str>, slices) need metadata to construct a
+    // place. ptr_to_mplace only accepts sized layouts. Their byte/element
+    // offset is sufficient to locate a reference within the captured array.
+    if !alloc_layout.is_sized() {
+        let stride = match alloc_layout.ty.kind() {
+            TyKind::Str => 1,
+            TyKind::Slice(element) => ecx.layout_of(*element)?.size.bytes(),
+            _ => return interp_ok(Vec::new()),
+        };
+        return interp_ok(if stride > 0 && target.bytes() > 0 {
+            vec![PlaceElem::Index(Local::from_usize(
+                (target.bytes() / stride) as usize,
+            ))]
+        } else {
+            Vec::new()
+        });
+    }
     let base = mplace
         .ptr()
         .wrapping_signed_offset(-(target.bytes() as i64), ecx);
