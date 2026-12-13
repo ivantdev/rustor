@@ -51,15 +51,19 @@ export function sessionReducer(state: Session, action: Action): Session {
         revision: action.revision,
         cursor:
           action.provenance === 'backend'
-            ? Math.max(
-                0,
-                action.trace.snapshots.findIndex(
-                  (step) =>
-                    step.bindings.some((binding) => binding.state === 'live') ||
-                    step.runtime?.stack.frames.some((frame) => frame.locals.length > 0) ||
-                    step.stdout.length > 0,
-                ),
+            ? action.trace.diagnostics.some(
+                (item) => item.origin === 'model' && item.severity === 'error',
               )
+              ? action.trace.snapshots.length - 1
+              : Math.max(
+                  0,
+                  action.trace.snapshots.findIndex(
+                    (step) =>
+                      step.bindings.some((binding) => binding.state === 'live') ||
+                      step.runtime?.stack.frames.some((frame) => frame.locals.length > 0) ||
+                      step.stdout.length > 0,
+                  ),
+                )
             : 0,
         selectedId: null,
         provenance: action.provenance,

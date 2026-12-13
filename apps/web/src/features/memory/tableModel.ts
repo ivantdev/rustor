@@ -62,7 +62,7 @@ export function createTableModel(step: Snapshot): TableModel {
       frameRows.push({
         id: frame.id,
         entityId: frame.id,
-        label: frame.name,
+        label: `${frame.threadId == null ? '' : `Hilo ${frame.threadId} · `}${frame.name} · ${frame.id.replace('runtime-frame:', '')}`,
         type: '',
         value: '',
         state: 'Activo',
@@ -93,7 +93,7 @@ export function createTableModel(step: Snapshot): TableModel {
           id: item.id,
           entityId: item.id,
           label: item.label,
-          type: valueType(item.value),
+          type: valueType(item.value, item.rustType),
           value: '',
           state: item.moved ? 'Movido' : 'Vivo',
           inactive: item.moved,
@@ -128,7 +128,7 @@ export function createTableModel(step: Snapshot): TableModel {
         id: item.id,
         entityId: item.id,
         label: item.label,
-        type: valueType(item.value),
+        type: valueType(item.value, item.rustType),
         details: valueFields(item.value, item.id),
         value: item.moved ? '—' : compactValue(item.value),
         state: item.moved ? 'Movido' : item.value.type === 'Unallocated' ? 'No disponible' : 'Vivo',
@@ -201,6 +201,19 @@ export function createTableModel(step: Snapshot): TableModel {
           ...valueFields(value, row.id),
         ];
       }
+    }
+    if (
+      frames.length > 1 ||
+      frames.some((frame) => frame.scopes.length || (frame.threadId ?? 0) > 0)
+    ) {
+      const original = rows.stack;
+      const rootRows = new Map(original.filter((row) => !row.parent).map((row) => [row.id, row]));
+      rows.stack = rows.scopes.flatMap((scope): TableRow[] => {
+        if (scope.group) return [{ ...scope, value: '', details: undefined }];
+        const row = rootRows.get(scope.id);
+        return row ? [{ ...row, parent: scope.parent }] : [];
+      });
+      rows.stack.push(...original.filter((row) => row.parent));
     }
     return { rows, links };
   }

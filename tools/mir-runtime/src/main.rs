@@ -162,6 +162,11 @@ impl rustc_driver::Callbacks for Callbacks {
         _: &rustc_interface::interface::Compiler,
         tcx: TyCtxt<'_>,
     ) -> rustc_driver::Compilation {
+        // MIR queries can leave deny-by-default lints stashed. Honor the same
+        // compilation boundary as upstream Miri before starting interpretation.
+        tcx.dcx().emit_stashed_diagnostics();
+        tcx.dcx().abort_if_errors();
+        tcx.dcx().flush_delayed();
         self.result = Some(
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 evaluate(tcx, std::mem::take(&mut self.input))
@@ -172,6 +177,10 @@ impl rustc_driver::Callbacks for Callbacks {
                 ))
             }),
         );
+        // Lazy MIR queries during setup/stepping can also emit compiler errors.
+        // They must never be exposed as an accepted, interrupted execution.
+        tcx.dcx().emit_stashed_diagnostics();
+        tcx.dcx().abort_if_errors();
         rustc_driver::Compilation::Stop
     }
 }
@@ -187,116 +196,138 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
     let mut previous_size = 0usize;
     let mut previous_key = Value::Null;
     let mut source_points = std::collections::HashMap::new();
-    loop {
-        let (state, more) = evaluator.step().report_err().map_err(|e| {
-            let message = e.into_kind().to_string();
-            // The pinned sysroot reaches this foreign boundary when Rust
-            // panics. Report program termination, not an observer pointer error.
-            if message.contains("rust_begin_unwind") {
-                anyhow::anyhow!(
-                    "El programa terminó con panic. Revisa unwrap/expect y los datos de entrada."
-                )
-            } else {
-                anyhow::anyhow!(message)
-            }
-        })?;
-        if let Some(state) = state {
-            let mut frames = Vec::new();
-            for frame in state.stack.frames {
-                let span = match frame.location.1 {
-                    Either::Left(loc) => {
-                        let body = evaluator
-                            .ecx
-                            .load_mir(frame.location.0.def, None)
-                            .report_err()
-                            .map_err(|e| anyhow::anyhow!("{}", e.into_kind()))?;
-                        body.source_info(loc).span
-                    }
-                    Either::Right(span) => span,
-                };
-                let span = source_step(tcx, frame.location.0.def_id(), span, &mut source_points);
-                let scopes = &source_points[&frame.location.0.def_id()].scopes;
-                let declarations = frame
-                    .locals
-                    .iter()
-                    .map(|local| {
-                        let declaration = local.declaration.source_callsite();
-                        scopes
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, scope)| {
-                                scope.span.lo() <= declaration.lo()
-                                    && declaration.hi() <= scope.span.hi()
-                            })
-                            .min_by_key(|(_, scope)| (scope.span.hi() - scope.span.lo()).0)
-                            .map(|(index, _)| index)
-                    })
-                    .collect::<Vec<_>>();
-                let mut active = std::collections::HashSet::new();
-                for (index, scope) in scopes.iter().enumerate() {
-                    if declarations.contains(&Some(index))
-                        || scope.span.lo() <= span.lo() && span.hi() <= scope.span.hi()
-                    {
-                        let mut parent = Some(index);
-                        while let Some(index) = parent {
-                            active.insert(index);
-                            parent = scopes[index].parent;
+    let mut failure_span = Value::Null;
+    // Keep completed observations outside the fallible execution. A failed
+    // instruction must not discard its prefix or trigger any further execution.
+    let execution = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        loop {
+            let (state, more) = evaluator.step().report_err().map_err(|e| {
+                if let Some((def, span)) = evaluator.current_source_location() {
+                    let span = source_step(tcx, def, span, &mut source_points);
+                    failure_span = span_json(tcx, span, &original_source);
+                }
+                let message = e.into_kind().to_string();
+                // The pinned sysroot reaches this foreign boundary when Rust
+                // panics. Report program termination, not an observer pointer error.
+                if message.contains("rust_begin_unwind") {
+                    anyhow::anyhow!(
+                        "El programa terminó con panic. Revisa unwrap/expect y los datos de entrada."
+                    )
+                } else {
+                    anyhow::anyhow!(message)
+                }
+            })?;
+            if let Some(state) = state {
+                let mut frames = Vec::new();
+                for frame in state.stack.frames {
+                    let span = match frame.location.1 {
+                        Either::Left(loc) => {
+                            let body = evaluator
+                                .ecx
+                                .load_mir(frame.location.0.def, None)
+                                .report_err()
+                                .map_err(|e| anyhow::anyhow!("{}", e.into_kind()))?;
+                            body.source_info(loc).span
+                        }
+                        Either::Right(span) => span,
+                    };
+                    let span = source_step(tcx, frame.location.0.def_id(), span, &mut source_points);
+                    let scopes = &source_points[&frame.location.0.def_id()].scopes;
+                    let declarations = frame
+                        .locals
+                        .iter()
+                        .map(|local| {
+                            let declaration = local.declaration.source_callsite();
+                            scopes
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, scope)| {
+                                    scope.span.lo() <= declaration.lo()
+                                        && declaration.hi() <= scope.span.hi()
+                                })
+                                .min_by_key(|(_, scope)| (scope.span.hi() - scope.span.lo()).0)
+                                .map(|(index, _)| index)
+                        })
+                        .collect::<Vec<_>>();
+                    let mut active = std::collections::HashSet::new();
+                    for (index, scope) in scopes.iter().enumerate() {
+                        if declarations.contains(&Some(index))
+                            || scope.span.lo() <= span.lo() && span.hi() <= scope.span.hi()
+                        {
+                            let mut parent = Some(index);
+                            while let Some(index) = parent {
+                                active.insert(index);
+                                parent = scopes[index].parent;
+                            }
                         }
                     }
+                    let scope_id = |index| format!("{}:scope:{index}", frame.id);
+                    let scopes_json = scopes.iter().enumerate().filter(|(index, _)| active.contains(index))
+                        .filter_map(|(index, scope)| {
+                            let span = span_json(tcx, scope.span, &original_source);
+                            (!span.is_null()).then(|| json!({"id":scope_id(index),"name":scope.name,"parentId":scope.parent.map(scope_id),"span":span}))
+                        }).collect::<Vec<_>>();
+                    let locals = frame
+                        .locals
+                        .iter()
+                        .zip(declarations)
+                        .map(|(local, scope)| {
+                            let mut value = serde_json::to_value(local)?;
+                            if let Some(scope) = scope {
+                                value["scopeId"] = json!(scope_id(scope));
+                            }
+                            Ok(value)
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    frames.push(json!({"threadId":frame.thread_id,"id":frame.id,"name":frame.name,"location":span_json(tcx,span,&original_source),"locals":locals,"scopes":scopes_json}));
                 }
-                let scope_id = |index| format!("{}:scope:{index}", frame.id);
-                let scopes_json = scopes.iter().enumerate().filter(|(index, _)| active.contains(index))
-                    .filter_map(|(index, scope)| {
-                        let span = span_json(tcx, scope.span, &original_source);
-                        (!span.is_null()).then(|| json!({"id":scope_id(index),"name":scope.name,"parentId":scope.parent.map(scope_id),"span":span}))
-                    }).collect::<Vec<_>>();
-                let locals = frame
-                    .locals
-                    .iter()
-                    .zip(declarations)
-                    .map(|(local, scope)| {
-                        let mut value = serde_json::to_value(local)?;
-                        if let Some(scope) = scope {
-                            value["scopeId"] = json!(scope_id(scope));
-                        }
-                        Ok(value)
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                frames.push(json!({"id":frame.id,"name":frame.name,"location":span_json(tcx,span,&original_source),"locals":locals,"scopes":scopes_json}));
-            }
-            let (consumed, stdout, stderr) = miri::rustor_io::state();
-            let key = json!(
-                frames
-                    .iter()
-                    .map(|f| json!([f["id"], f["location"]]))
-                    .collect::<Vec<_>>()
-            );
-            let state = json!({"stack":{"frames":frames},"heap":state.heap,"stdinOffset":consumed,"stdout":stdout,"stderr":stderr});
-            let size = serde_json::to_vec(&state)?.len();
-            if key == previous_key && !steps.is_empty() {
-                total_bytes -= previous_size;
-                *steps.last_mut().unwrap() = state;
-            } else {
-                if steps.len() >= 498 {
-                    bail!("RUSTOR_LIMIT: snapshots");
+                let (consumed, stdout, stderr) = miri::rustor_io::state();
+                let key = json!(
+                    frames
+                        .iter()
+                        .map(|f| json!([f["id"], f["location"]]))
+                        .collect::<Vec<_>>()
+                );
+                let state = json!({"stack":{"frames":frames},"heap":state.heap,"stdinOffset":consumed,"stdout":stdout,"stderr":stderr});
+                let size = serde_json::to_vec(&state)?.len();
+                if key == previous_key && !steps.is_empty() {
+                    total_bytes -= previous_size;
+                    *steps.last_mut().unwrap() = state;
+                } else {
+                    if steps.len() >= 498 {
+                        bail!("RUSTOR_LIMIT: snapshots");
+                    }
+                    steps.push(state);
+                    previous_key = key;
                 }
-                steps.push(state);
-                previous_key = key;
+                total_bytes += size;
+                previous_size = size;
+                if total_bytes > 63 * 1024 * 1024 {
+                    bail!("RUSTOR_LIMIT: trace size");
+                }
             }
-            total_bytes += size;
-            previous_size = size;
-            if total_bytes > 63 * 1024 * 1024 {
-                bail!("RUSTOR_LIMIT: trace size");
+            if !more {
+                break;
             }
         }
-        if !more {
-            break;
+        evaluator
+            .finish_output()
+            .report_err()
+            .map_err(|e| anyhow::anyhow!("{}", e.into_kind()))?;
+        Ok(())
+    })).unwrap_or_else(|_| Err(anyhow::anyhow!(
+        "El observador no representa todavía esta construcción de memoria."
+    )));
+    let failure = match execution {
+        Ok(()) => Value::Null,
+        Err(error) => {
+            let message = error.to_string();
+            if message.contains("RUSTOR_LIMIT") {
+                return Err(error);
+            }
+            json!({"message":message,"span":failure_span})
         }
-    }
-    evaluator
-        .finish_output()
-        .report_err()
-        .map_err(|e| anyhow::anyhow!("{}", e.into_kind()))?;
+    };
     let (consumed, stdout, stderr) = miri::rustor_io::state();
     if Instant::now() > evaluator.deadline {
         bail!("RUSTOR_LIMIT: model time");
@@ -312,7 +343,7 @@ fn evaluate(tcx: TyCtxt<'_>, input: Vec<u8>) -> Result<Value> {
             })
         });
     Ok(
-        json!({"steps":steps,"stdout":stdout,"stderr":stderr,"stdinOffset":consumed,"metrics":{"modelMilliseconds":started.elapsed().as_millis(),"mirInstructions":evaluator.instructions,"peakResidentKiB":peak}}),
+        json!({"steps":steps,"stdout":stdout,"stderr":stderr,"stdinOffset":consumed,"failure":failure,"metrics":{"modelMilliseconds":started.elapsed().as_millis(),"mirInstructions":evaluator.instructions,"peakResidentKiB":peak}}),
     )
 }
 
@@ -344,6 +375,7 @@ fn main() -> Result<()> {
     let compiler =
         rustc_driver::catch_fatal_errors(|| rustc_driver::run_compiler(&args, &mut callbacks));
     let result = match callbacks.result {
+        _ if compiler.is_err() => json!({"outcome":"compile","failed":true}),
         Some(Ok(trace)) => json!({"outcome":"trace","trace":trace}),
         Some(Err(error)) => json!({"outcome":"failed","message":error.to_string()}),
         None => json!({"outcome":"compile","failed":compiler.is_err()}),

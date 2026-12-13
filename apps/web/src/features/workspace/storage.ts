@@ -61,12 +61,12 @@ function database(): Promise<IDBDatabase> {
     request.onblocked = () => reject(new Error('Almacenamiento ocupado'));
   });
 }
-export async function restoreAnalysis(): Promise<SavedTrace | null> {
+export async function restoreAnalysis(key = 'latest'): Promise<SavedTrace | null> {
   let db: IDBDatabase | undefined;
   try {
     db = await database();
     const saved = await new Promise<unknown>((resolve, reject) => {
-      const request = db!.transaction('analysis').objectStore('analysis').get('latest');
+      const request = db!.transaction('analysis').objectStore('analysis').get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -88,13 +88,14 @@ export async function restoreAnalysis(): Promise<SavedTrace | null> {
 export async function saveAnalysis(
   trace: Trace,
   provenance: Session['provenance'],
+  key = 'latest',
 ): Promise<boolean> {
   let db: IDBDatabase | undefined;
   try {
     db = await database();
     await new Promise<void>((resolve, reject) => {
       const transaction = db!.transaction('analysis', 'readwrite');
-      transaction.objectStore('analysis').put({ trace, provenance }, 'latest');
+      transaction.objectStore('analysis').put({ trace, provenance }, key);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);

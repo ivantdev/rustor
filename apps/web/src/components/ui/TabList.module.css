@@ -70,3 +70,19 @@
     min-height: 44px;
   }
 }
+
+.document {
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+  scroll-snap-type: inline proximity;
+}
+.document button {
+  font: 12px var(--font-code);
+  scroll-snap-align: start;
+}
+.document button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  border-bottom: 2px solid var(--primary);
+}

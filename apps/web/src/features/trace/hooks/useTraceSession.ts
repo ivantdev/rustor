@@ -19,13 +19,27 @@ type Diagnostics = { items: Diagnostic[]; source: string; stage: string } | null
 export function useTraceSession(
   initialTrace: Trace,
   initialProvenance: Session['provenance'] = 'demo',
+  documentState?: {
+    id: string;
+    source: string;
+    initialSession?: Session;
+    onSession: (id: string, session: Session) => void;
+  },
 ) {
+  const documentId = documentState?.id ?? 'main';
+  const key = useCallback(
+    (name: string) => (documentId === 'main' ? name : `document:${documentId}:${name}`),
+    [documentId],
+  );
+  const analysisKey =
+    !documentState || documentState.id === 'main' ? 'latest' : `document:${documentState.id}`;
   const [session, dispatch] = useReducer(
     sessionReducer,
     { initialTrace, initialProvenance },
     ({ initialTrace, initialProvenance }): Session => {
+      if (documentState?.initialSession) return documentState.initialSession;
       const cursor = readPreference(
-        'cursor',
+        key('cursor'),
         { traceId: initialTrace.traceId, index: 0 },
         (value): value is { traceId: string; index: number } =>
           !!value &&
@@ -39,39 +53,49 @@ export function useTraceSession(
       return {
         trace: initialTrace,
         cursor: cursor.index,
-        draft: readPreference('draft', initialTrace.source, isText),
-        stdinDraft: readPreference('stdin', initialTrace.stdin, isText),
+        draft: readPreference(key('draft'), documentState?.source ?? initialTrace.source, isText),
+        stdinDraft: readPreference(
+          key('stdin'),
+          documentId === 'main' ? initialTrace.stdin : '',
+          isText,
+        ),
         revision: 1,
         provenance: initialProvenance,
         selectedId: null,
       };
     },
   );
+  useEffect(() => {
+    if (documentState) documentState.onSession(documentState.id, session);
+  }, [documentState, session]);
   const [notice, setNotice] = useState<Notice>(null);
   const [storageFailed, setStorageFailed] = useState(false);
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
-      const draftSaved = writePreference('draft', session.draft);
-      const stdinSaved = writePreference('stdin', session.stdinDraft);
+      const draftSaved = writePreference(key('draft'), session.draft);
+      const stdinSaved = writePreference(key('stdin'), session.stdinDraft);
       if (active && (!draftSaved || !stdinSaved)) setStorageFailed(true);
     });
     return () => {
       active = false;
     };
-  }, [session.draft, session.stdinDraft]);
+  }, [session.draft, session.stdinDraft, key]);
   useEffect(() => {
-    writePreference('cursor', { traceId: session.trace!.traceId, index: session.cursor });
-  }, [session.trace, session.cursor]);
+    writePreference(key('cursor'), { traceId: session.trace!.traceId, index: session.cursor });
+  }, [session.trace, session.cursor, key]);
   useEffect(() => {
+    // A new example has no analysis of its own. Do not persist the hidden
+    // bootstrap trace as though it belonged to this document.
+    if (documentId !== 'main' && session.provenance === 'demo') return;
     let active = true;
-    void saveAnalysis(session.trace!, session.provenance).then((saved) => {
+    void saveAnalysis(session.trace!, session.provenance, analysisKey).then((saved) => {
       if (active && !saved) setStorageFailed(true);
     });
     return () => {
       active = false;
     };
-  }, [session.trace, session.provenance]);
+  }, [session.trace, session.provenance, analysisKey, documentId]);
 
   const [busy, setBusy] = useState(false);
   const [diagnostics, setDiagnostics] = useState<Diagnostics>(null);
@@ -90,6 +114,9 @@ export function useTraceSession(
   );
 
   const trace = session.trace!;
+  const executionError = trace.diagnostics.find(
+    (item) => item.origin === 'model' && item.severity === 'error',
+  );
   const step = trace.snapshots[session.cursor]!;
   const selectedId =
     session.selectedId ??
@@ -109,7 +136,8 @@ export function useTraceSession(
   const currentDiagnostics = diagnostics ?? {
     items: stale ? [] : trace.diagnostics,
     source: stale ? session.draft : trace.source,
-    stage: session.provenance === 'demo' ? 'fixture manual' : 'traza',
+    stage:
+      session.provenance === 'demo' ? 'fixture manual' : executionError ? 'ejecución' : 'traza',
   };
 
   function invalidate() {
@@ -161,7 +189,7 @@ export function useTraceSession(
         });
     }
   }
-  async function analyze(): Promise<'trace' | 'diagnostics' | undefined> {
+  async function analyze(): Promise<'trace' | 'diagnostics' | 'runtime_error' | undefined> {
     invalidate();
     const current = ticket.current;
     const { draft, stdinDraft, revision } = sessionRef.current;
@@ -175,6 +203,17 @@ export function useTraceSession(
       if (current !== ticket.current || sessionRef.current.revision !== revision) return;
       if (result.outcome === 'trace') {
         commitTrace(result.trace, 'backend', revision);
+        if (
+          result.trace.diagnostics.some(
+            (item) => item.origin === 'model' && item.severity === 'error',
+          )
+        ) {
+          setNotice({
+            text: `Ejecución interrumpida. ${result.trace.snapshots.length} pasos disponibles hasta el fallo; revisa Diagnósticos.`,
+            kind: 'error',
+          });
+          return 'runtime_error';
+        }
         setNotice({
           text: `Análisis completo. ${result.trace.snapshots.length} pasos cargados; recórrelos con los controles inferiores.`,
           kind: 'info',
@@ -218,7 +257,7 @@ export function useTraceSession(
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(trace)], { type: 'application/json' }),
     );
-    const link = document.createElement('a');
+    const link = window.document.createElement('a');
     link.href = url;
     link.download = 'rustor-traza.json';
     link.click();
@@ -262,6 +301,7 @@ export function useTraceSession(
     notice,
     busy,
     currentDiagnostics,
+    executionError,
     hasAnalysisErrors: diagnostics?.items.some((item) => item.severity === 'error') ?? false,
     edit,
     editStdin,

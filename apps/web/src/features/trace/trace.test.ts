@@ -147,6 +147,30 @@ describe('trace boundary and immutable playback', () => {
       }).cursor,
     ).toBe(0);
   });
+  it('opens an interrupted trace at the failure and preserves replay after editing', async () => {
+    const trace = structuredClone(await parseTrace(move));
+    trace.diagnostics.push({
+      origin: 'model',
+      severity: 'error',
+      code: 'mir_execution_error',
+      message: 'La interpretación se interrumpió.',
+      explanation: null,
+      span: null,
+      related: [],
+    });
+    const state = sessionReducer(initialSession, {
+      type: 'load',
+      trace,
+      provenance: 'backend',
+      revision: 3,
+    });
+    expect(state.cursor).toBe(trace.snapshots.length - 1);
+    expect(state.trace).toBe(trace);
+    const edited = sessionReducer(state, { type: 'edit', source: 'fn main() {}' });
+    expect(edited.trace).toBe(trace);
+    expect(edited.cursor).toBe(state.cursor);
+    expect(sessionReducer(edited, { type: 'seek', index: 1 }).cursor).toBe(1);
+  });
 });
 
 describe('memory meaning', () => {

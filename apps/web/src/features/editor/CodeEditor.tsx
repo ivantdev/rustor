@@ -9,6 +9,7 @@ import {
 import {
   defaultKeymap,
   history,
+  historyField,
   historyKeymap,
   indentWithTab,
   isolateHistory,
@@ -54,9 +55,15 @@ import { LineExecutionControl } from './LineExecutionControl';
 
 import styles from './CodeEditor.module.css';
 
+export type EditorMemory = {
+  json?: ReturnType<EditorState['toJSON']>;
+  scrollTop?: number;
+  scrollLeft?: number;
+};
 export type CodeEditorHandle = { clear: () => void };
 type Props = {
   ref?: Ref<CodeEditorHandle>;
+  memory?: EditorMemory;
   diagnostics?: readonly Diagnostic[];
   trace?: Trace;
   step: Snapshot;
@@ -192,6 +199,7 @@ const rustCompletions = completeFromList([
 
 export const CodeEditor = memo(function CodeEditor({
   ref,
+  memory,
   diagnostics,
   source,
   span,
@@ -238,84 +246,94 @@ export const CodeEditor = memo(function CodeEditor({
   }, [onChange]);
   useEffect(() => {
     if (!container.current) return;
-    const instance = new EditorView({
-      parent: container.current,
-      state: EditorState.create({
-        doc: initialSource.current,
-        extensions: [
-          lineNumbers(),
-          history(),
-          rust(),
-          indentOnInput(),
-          indentUnit.of('    '),
-          EditorState.tabSize.of(4),
-          EditorState.allowMultipleSelections.of(true),
-          drawSelection(),
-          dropCursor(),
-          rectangularSelection(),
-          crosshairCursor(),
-          highlightActiveLine(),
-          highlightActiveLineGutter(),
-          highlightSpecialChars(),
-          highlightWhitespace(),
-          highlightSelectionMatches(),
-          closeBrackets(),
-          autocompletion({ override: [rustCompletions] }),
-          search({ top: true }),
-          EditorState.phrases.of({
-            Find: 'Buscar',
-            Replace: 'Reemplazar',
-            next: 'siguiente',
-            previous: 'anterior',
-            all: 'todos',
-            replace: 'reemplazar',
-            'replace all': 'reemplazar todos',
-            'match case': 'Mayúsculas',
-            regexp: 'Expresión regular',
-            'by word': 'Palabra completa',
-            close: 'Cerrar',
-          }),
-          syntaxHighlighting(rustHighlight),
-          bracketMatching(),
-          // CodeMirror's Escape-then-Tab escape hatch remains available.
-          keymap.of([
-            indentWithTab,
-            {
-              key: 'Mod-Alt-f',
-              run: (editor) => {
-                openSearchPanel(editor);
-                editor.dom
-                  .querySelector<HTMLInputElement>('.cm-search input[name="replace"]')
-                  ?.focus();
-                return true;
-              },
-            },
-            ...closeBracketsKeymap,
-            ...defaultKeymap,
-            ...historyKeymap,
-            ...searchKeymap,
-            ...completionKeymap,
-          ]),
-          editorTheme,
-          compartment.current.of([]),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged && !syncing.current) change.current(update.state.sliceDoc());
-            if ((update.selectionSet || update.docChanged) && caret.current) {
-              const head = update.state.selection.main.head;
-              const line = update.state.doc.lineAt(head);
-              setCaretLine(line.number);
-              caret.current.textContent = `Ln ${line.number}, Col ${head - line.from + 1}${update.state.selection.ranges.length > 1 ? ` · ${update.state.selection.ranges.length} cursores` : ''}`;
-            }
-          }),
-        ],
+    const extensions = [
+      lineNumbers(),
+      history(),
+      rust(),
+      indentOnInput(),
+      indentUnit.of('    '),
+      EditorState.tabSize.of(4),
+      EditorState.allowMultipleSelections.of(true),
+      drawSelection(),
+      dropCursor(),
+      rectangularSelection(),
+      crosshairCursor(),
+      highlightActiveLine(),
+      highlightActiveLineGutter(),
+      highlightSpecialChars(),
+      highlightWhitespace(),
+      highlightSelectionMatches(),
+      closeBrackets(),
+      autocompletion({ override: [rustCompletions] }),
+      search({ top: true }),
+      EditorState.phrases.of({
+        Find: 'Buscar',
+        Replace: 'Reemplazar',
+        next: 'siguiente',
+        previous: 'anterior',
+        all: 'todos',
+        replace: 'reemplazar',
+        'replace all': 'reemplazar todos',
+        'match case': 'Mayúsculas',
+        regexp: 'Expresión regular',
+        'by word': 'Palabra completa',
+        close: 'Cerrar',
       }),
-    });
+      syntaxHighlighting(rustHighlight),
+      bracketMatching(),
+      // CodeMirror's Escape-then-Tab escape hatch remains available.
+      keymap.of([
+        indentWithTab,
+        {
+          key: 'Mod-Alt-f',
+          run: (editor) => {
+            openSearchPanel(editor);
+            editor.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]')?.focus();
+            return true;
+          },
+        },
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...historyKeymap,
+        ...searchKeymap,
+        ...completionKeymap,
+      ]),
+      editorTheme,
+      compartment.current.of([]),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged && !syncing.current) change.current(update.state.sliceDoc());
+        if ((update.selectionSet || update.docChanged) && caret.current) {
+          const head = update.state.selection.main.head;
+          const line = update.state.doc.lineAt(head);
+          setCaretLine(line.number);
+          caret.current.textContent = `Ln ${line.number}, Col ${head - line.from + 1}${update.state.selection.ranges.length > 1 ? ` · ${update.state.selection.ranges.length} cursores` : ''}`;
+        }
+      }),
+    ];
+    const json = memory?.json;
+    const state =
+      json && json.doc === initialSource.current
+        ? EditorState.fromJSON(json, { extensions }, { history: historyField })
+        : EditorState.create({ doc: initialSource.current, extensions });
+    const instance = new EditorView({ parent: container.current, state });
+    instance.scrollDOM.scrollTop = memory?.scrollTop ?? 0;
+    instance.scrollDOM.scrollLeft = memory?.scrollLeft ?? 0;
+    const head = state.selection.main.head;
+    const line = state.doc.lineAt(head);
+    setCaretLine(line.number);
+    if (caret.current)
+      caret.current.textContent = `Ln ${line.number}, Col ${head - line.from + 1}${state.selection.ranges.length > 1 ? ` · ${state.selection.ranges.length} cursores` : ''}`;
     view.current = instance;
     return () => {
+      if (memory) {
+        memory.json = instance.state.toJSON({ history: historyField });
+        memory.scrollTop = instance.scrollDOM.scrollTop;
+        memory.scrollLeft = instance.scrollDOM.scrollLeft;
+      }
       instance.destroy();
       view.current = null;
     };
-  }, []);
+  }, [memory]);
   useEffect(() => {
     const instance = view.current;
     if (!instance) return;

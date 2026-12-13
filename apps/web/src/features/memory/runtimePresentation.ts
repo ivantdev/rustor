@@ -2,16 +2,21 @@ import type { RuntimeValue } from '@rustor/contracts-web';
 
 import { runtimePathId, runtimeValueChildren } from './runtime';
 
-export function valueType(value: RuntimeValue): string {
+export function valueType(value: RuntimeValue, rustType?: string): string {
+  if (rustType)
+    return rustType.replace(
+      /\b(?:std|alloc|core)::(?:string::String|vec::Vec|boxed::Box|option::Option|result::Result|rc::(?:Rc|Weak)|sync::Arc)\b/g,
+      (name) => name.split('::').at(-1)!,
+    );
   if (value.type === 'Adt')
     return `${value.value.name}${value.value.variant ? `::${value.value.variant}` : ''}`;
   return {
-    Int: 'int',
-    Uint: 'uint',
+    Int: 'Entero (tipo no registrado)',
+    Uint: 'Entero sin signo (tipo no registrado)',
     Bool: 'bool',
     Char: 'char',
-    Float: 'float',
-    Pointer: '&',
+    Float: 'Flotante (tipo no registrado)',
+    Pointer: 'Referencia (tipo no registrado)',
     FnPtr: 'fn',
     Unallocated: '—',
     Tuple: 'tuple',

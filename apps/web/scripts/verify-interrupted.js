@@ -1,0 +1,84 @@
+// Playwright CLI: run-code --filename=apps/web/scripts/verify-interrupted.js
+// Real HTTP execution in an isolated browser context; no synthetic trace responses.
+async (page) => {
+  const context = await page.context().browser().newContext();
+  const review = await context.newPage();
+  const checks = [], errors = [];
+  const assert = (ok, label) => { if (!ok) throw Error(label); checks.push(label); };
+  try {
+    review.on('pageerror', (error) => errors.push(error.message));
+    await review.setViewportSize({ width: 1440, height: 1024 });
+    await review.goto('http://127.0.0.1:18088');
+    await review.locator('[data-canvas-ready="true"]').waitFor();
+    const editor = review.getByRole('textbox', { name: 'Código Rust', exact: true });
+    const slider = review.getByRole('slider', { name: 'Índice del paso' });
+    const source = 'fn main() {\n    let value = String::from("antes");\n    println!("{}", value);\n    panic!("fallo controlado");\n    let after = String::from("DESPUES");\n    println!("{}", after);\n}';
+    let requests = 0;
+    review.on('request', (request) => { if (request.url().endsWith('/api/v1/analyze')) requests++; });
+    const analyze = async (notice) => {
+      const response = review.waitForResponse((r) => r.url().endsWith('/api/v1/analyze'));
+      await review.getByRole('button', { name: 'Analizar', exact: true }).click();
+      assert((await response).status() === 200, 'analysis uses real successful HTTP response');
+      await review.getByRole('status').filter({ hasText: notice }).first().waitFor();
+    };
+    await editor.fill(source);
+    await analyze('Ejecución interrumpida.');
+    assert(await review.getByRole('tab', { name: /^Diagnósticos/ }).getAttribute('aria-selected') === 'true', 'execution failure opens diagnostics');
+    assert(await review.getByText('Traza hasta el fallo', { exact: true }).isVisible(), 'partial trace is identified explicitly');
+    const last = await slider.getAttribute('max');
+    assert(Number(last) > 1 && await slider.inputValue() === last, 'failure selects final available step');
+    assert(await review.getByRole('status').filter({ hasText: 'Último estado de memoria registrado' }).isVisible(), 'terminal explains the last observed memory');
+    const stack = review.getByRole('table', { name: 'Memoria Stack', exact: true });
+    assert((await stack.innerText()).includes('value') && !(await stack.innerText()).includes('after'), 'terminal retains prior String and excludes unreachable local');
+    assert(await review.getByText(/La interpretación se interrumpió:/).isVisible(), 'runtime error remains visible with its explanation');
+    assert((await review.getByRole('tabpanel', { name: /^Diagnósticos/ }).locator('ul > li').first().innerText()).includes('mir_execution_error'), 'execution error appears before compiler warnings');
+    await review.getByRole('tab', { name: 'Consola', exact: true }).click();
+    assert((await review.getByRole('tabpanel', { name: 'Consola', exact: true }).innerText()).includes('antes'), 'console preserves stdout before panic');
+    await review.getByRole('button', { name: 'Primer paso', exact: true }).click();
+    assert(await slider.inputValue() === '0', 'can replay from the beginning after failure');
+    await review.getByRole('button', { name: 'Último paso', exact: true }).click();
+    assert(await slider.inputValue() === last && requests === 1, 'replay to failure is local without execution');
+    await review.getByRole('tab', { name: 'Lifetimes', exact: true }).click();
+    assert(await review.getByRole('searchbox').count() === 0 && await review.getByRole('combobox', { name: 'Contexto', exact: true }).count() === 0 && await review.getByRole('checkbox', { name: 'Presentes en esta ventana' }).count() === 0, 'timeline removes search, context and window filters');
+    const lifetime = review.getByRole('table', { name: /Lifetimes por snapshot/ });
+    assert((await lifetime.innerText()).includes('value') && await review.getByText(/\d+ \/ \d+ bindings/).count() === 0, 'all recorded bindings remain without filter count');
+    await review.getByRole('spinbutton', { name: 'Ir al paso de lifetimes' }).fill('1');
+    assert(await slider.inputValue() === '1', 'timeline still navigates partial trace');
+    await review.getByRole('button', { name: 'Último paso', exact: true }).click();
+    await review.getByRole('tab', { name: /^Diagnósticos/ }).click();
+    await review.route('**/__axe-check.js', route => route.fulfill({ path: 'apps/web/node_modules/axe-core/axe.min.js', contentType: 'text/javascript' }));
+    await review.addScriptTag({ url: '/__axe-check.js' });
+    const violations = await review.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })));
+    assert(!violations.length, 'partial trace and simplified timeline pass axe WCAG checks: ' + JSON.stringify(violations));
+    await review.screenshot({ path: 'output/playwright/interrupted-lifetimes.png', fullPage: true });
+    await review.getByRole('tab', { name: 'Memoria', exact: true }).click();
+    await review.screenshot({ path: 'output/playwright/interrupted-memory.png', fullPage: true });
+    await editor.fill(source + '\n// cambio');
+    assert(await review.getByText('Cambios sin analizar', { exact: true }).isVisible() && await stack.isVisible(), 'editing retains partial canvas with stale status');
+    assert(await review.getByText('Resultado anterior', { exact: true }).isVisible(), 'prior analysis is distinguished from edited code');
+    await review.getByRole('button', { name: 'Restaurar análisis anterior', exact: true }).click();
+    await review.reload();
+    await review.getByText('Traza hasta el fallo', { exact: true }).waitFor();
+    assert(await slider.inputValue() === last && (await editor.innerText()) === source, 'reload preserves source, failure trace and replay cursor');
+    await review.getByRole('button', { name: 'Más opciones', exact: true }).click();
+    const downloadEvent = review.waitForEvent('download');
+    await review.getByRole('button', { name: 'Exportar traza JSON', exact: true }).click();
+    const download = await downloadEvent;
+    await download.saveAs('output/playwright/interrupted-export.json');
+    await review.getByRole('button', { name: 'Más opciones', exact: true }).click();
+    await review.locator('input[type="file"]').setInputFiles('output/playwright/interrupted-export.json');
+    await review.getByRole('status').filter({ hasText: 'Traza importada' }).waitFor();
+    await review.getByRole('button', { name: 'Último paso', exact: true }).click();
+    await review.getByRole('tab', { name: /^Diagnósticos/ }).click();
+    assert(await review.getByText(/La interpretación se interrumpió:/).isVisible() && (await stack.innerText()).includes('value'), 'export/import retains failure diagnostics and terminal memory');
+    await editor.fill('fn main() { let value: u8 = "wrong"; }');
+    await analyze('Revisa los diagnósticos');
+    assert(await review.getByText('Resultado anterior', { exact: true }).isVisible() && await slider.getAttribute('max') === last, 'compile rejection retains clearly marked prior trace');
+    await editor.fill('fn main() { let value: u8 = 7; println!("{}", value); }');
+    await analyze('Análisis completo.');
+    assert(await review.getByText('Análisis actualizado', { exact: true }).isVisible() && await review.getByText('Traza hasta el fallo', { exact: true }).count() === 0, 'new successful analysis clears failure status');
+    assert(await review.getByRole('tab', { name: 'Consola', exact: true }).getAttribute('aria-selected') === 'true', 'successful analysis opens console');
+    assert(!errors.length, 'no browser runtime errors: ' + errors.join(', '));
+    return { checks: checks.length, results: checks };
+  } finally { await context.close(); }
+}

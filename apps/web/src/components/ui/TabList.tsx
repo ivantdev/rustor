@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import styles from './TabList.module.css';
 
@@ -17,10 +17,18 @@ export function TabList({
   items: TabItem[];
   value: string;
   onChange: (id: string) => void;
-  variant?: 'line' | 'segment' | 'pill';
+  variant?: 'line' | 'segment' | 'pill' | 'document';
 }) {
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (variant === 'document')
+      tabs.current
+        ?.querySelector('[aria-selected="true"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [value, variant]);
   return (
     <div
+      ref={tabs}
       role="tablist"
       aria-label={label}
       className={`${styles.tabs} ${styles[variant]}`}
@@ -33,8 +41,11 @@ export function TabList({
           role="tab"
           id={`${prefix}-tab-${item.id}`}
           aria-selected={value === item.id}
+          title={variant === 'document' && typeof item.label === 'string' ? item.label : undefined}
           {...{ focusgroupstart: value === item.id ? '' : undefined }}
-          onFocus={() => onChange(item.id)}
+          onFocus={() => {
+            if (variant !== 'document') onChange(item.id);
+          }}
           onClick={() => onChange(item.id)}
         >
           {item.label}

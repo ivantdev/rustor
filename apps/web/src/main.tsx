@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { parseTrace } from '@/features/trace/validation';
 import { restoreAnalysis } from '@/features/workspace/storage';
 import move from '@/fixtures/move.json';
-import { WorkspacePage } from '@/pages/WorkspacePage';
+import { WorkspaceRoot } from '@/pages/WorkspaceRoot';
 
 import '@fontsource/schibsted-grotesk/latin-600.css';
 import '@fontsource/reddit-sans/latin-400.css';
@@ -24,7 +24,7 @@ keyboardReady
   .then(([fallback, saved]) => {
     root.render(
       <StrictMode>
-        <WorkspacePage
+        <WorkspaceRoot
           initialTrace={saved?.trace ?? fallback}
           initialProvenance={saved?.provenance}
         />

@@ -93,6 +93,8 @@ pub struct RuntimeStack {
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimeFrame {
+    #[serde(default, rename = "threadId", skip_serializing_if = "Option::is_none")]
+    pub thread_id: Option<u32>,
     pub id: String,
     pub name: String,
     pub location: Option<Span>,
@@ -113,6 +115,8 @@ pub struct RuntimeScope {
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimeLocal {
+    #[serde(default, rename = "rustType", skip_serializing_if = "Option::is_none")]
+    pub rust_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub name: String,

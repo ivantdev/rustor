@@ -972,7 +972,13 @@ pub trait EvalContextExt<'tcx>: crate::MiriInterpCxExt<'tcx> {
 
             // Threading
             "pthread_create" => {
-                throw_unsup_format!("Rustor: threads are outside the single-threaded visualization model");
+                if this.get_total_thread_count() >= 16 {
+                    throw_unsup_format!("RUSTOR_LIMIT: interpreted threads");
+                }
+                let [thread, attr, start_routine, arg] =
+                    this.check_shim_sig_lenient(abi, CanonAbi::C, link_name, args)?;
+                this.pthread_create(thread, attr, start_routine, arg)?;
+                this.write_null(dest)?;
             }
             "pthread_join" => {
                 let [thread, retval] =

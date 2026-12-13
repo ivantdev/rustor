@@ -49,7 +49,6 @@
   width: 100%;
   min-width: 820px;
   background: var(--surface);
-  overflow: hidden;
   font: 11px var(--font-code);
   table-layout: fixed;
 }
@@ -322,4 +321,64 @@
   padding: 0;
   color: inherit;
   font: inherit;
+}
+
+.navigator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.navigator label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.navigator input[type='number'] {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  min-height: 30px;
+  min-width: 0;
+}
+.navigator label:first-child {
+  flex: 1;
+}
+.navigator input[type='range'] {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--primary);
+}
+.navigator input[type='number'] {
+  width: 76px;
+}
+.timeline thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--surface-high);
+}
+.timeline tbody tr:not(.group) > th {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.timeline thead th:first-child {
+  left: 0;
+  z-index: 5;
+}
+.group button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.scroll {
+  min-height: 120px;
 }

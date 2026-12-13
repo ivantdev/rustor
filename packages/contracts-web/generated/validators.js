@@ -7252,8 +7252,8 @@ return errors === 0;
 }
 
 const schema45 = {"additionalProperties":false,"properties":{"frames":{"items":{"$ref":"#/definitions/RuntimeFrame"},"type":"array"}},"required":["frames"],"type":"object"};
-const schema46 = {"additionalProperties":false,"properties":{"id":{"type":"string"},"locals":{"items":{"$ref":"#/definitions/RuntimeLocal"},"type":"array"},"location":{"anyOf":[{"$ref":"#/definitions/Span"},{"type":"null"}]},"name":{"type":"string"},"scopes":{"items":{"$ref":"#/definitions/RuntimeScope"},"type":"array"}},"required":["id","name","location","locals"],"type":"object"};
-const schema47 = {"additionalProperties":false,"properties":{"id":{"type":["string","null"]},"moved_paths":{"items":{"items":{"$ref":"#/definitions/RuntimePathPart"},"type":"array"},"type":"array"},"name":{"type":"string"},"scopeId":{"type":["string","null"]},"value":{"$ref":"#/definitions/RuntimeValue"}},"required":["name","value","moved_paths"],"type":"object"};
+const schema46 = {"additionalProperties":false,"properties":{"id":{"type":"string"},"locals":{"items":{"$ref":"#/definitions/RuntimeLocal"},"type":"array"},"location":{"anyOf":[{"$ref":"#/definitions/Span"},{"type":"null"}]},"name":{"type":"string"},"scopes":{"items":{"$ref":"#/definitions/RuntimeScope"},"type":"array"},"threadId":{"maximum":4294967295,"minimum":0,"type":["integer","null"]}},"required":["id","name","location","locals"],"type":"object"};
+const schema47 = {"additionalProperties":false,"properties":{"id":{"type":["string","null"]},"moved_paths":{"items":{"items":{"$ref":"#/definitions/RuntimePathPart"},"type":"array"},"type":"array"},"name":{"type":"string"},"rustType":{"type":["string","null"]},"scopeId":{"type":["string","null"]},"value":{"$ref":"#/definitions/RuntimeValue"}},"required":["name","value","moved_paths"],"type":"object"};
 
 function validate101(data, {instancePath="", parentData, parentDataProperty, rootData=data}={}){
 let vErrors = null;
@@ -7268,7 +7268,7 @@ return false;
 else {
 const _errs1 = errors;
 for(const key0 of Object.keys(data)){
-if(!(((((key0 === "id") || (key0 === "moved_paths")) || (key0 === "name")) || (key0 === "scopeId")) || (key0 === "value"))){
+if(!((((((key0 === "id") || (key0 === "moved_paths")) || (key0 === "name")) || (key0 === "rustType")) || (key0 === "scopeId")) || (key0 === "value"))){
 validate101.errors = [{instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"}];
 return false;
 break;
@@ -7348,11 +7348,11 @@ else {
 var valid0 = true;
 }
 if(valid0){
-if(data.scopeId !== undefined && func0.call(data, "scopeId")){
-let data5 = data.scopeId;
+if(data.rustType !== undefined && func0.call(data, "rustType")){
+let data5 = data.rustType;
 const _errs11 = errors;
 if((typeof data5 !== "string") && (data5 !== null)){
-validate101.errors = [{instancePath:instancePath+"/scopeId",schemaPath:"#/properties/scopeId/type",keyword:"type",params:{type: schema47.properties.scopeId.type},message:"must be string,null"}];
+validate101.errors = [{instancePath:instancePath+"/rustType",schemaPath:"#/properties/rustType/type",keyword:"type",params:{type: schema47.properties.rustType.type},message:"must be string,null"}];
 return false;
 }
 var valid0 = _errs11 === errors;
@@ -7361,16 +7361,30 @@ else {
 var valid0 = true;
 }
 if(valid0){
-if(data.value !== undefined && func0.call(data, "value")){
+if(data.scopeId !== undefined && func0.call(data, "scopeId")){
+let data6 = data.scopeId;
 const _errs13 = errors;
-if(!(validate86(data.value, {instancePath:instancePath+"/value",parentData:data,parentDataProperty:"value",rootData}))){
-vErrors = vErrors === null ? validate86.errors : vErrors.concat(validate86.errors);
-errors = vErrors.length;
+if((typeof data6 !== "string") && (data6 !== null)){
+validate101.errors = [{instancePath:instancePath+"/scopeId",schemaPath:"#/properties/scopeId/type",keyword:"type",params:{type: schema47.properties.scopeId.type},message:"must be string,null"}];
+return false;
 }
 var valid0 = _errs13 === errors;
 }
 else {
 var valid0 = true;
+}
+if(valid0){
+if(data.value !== undefined && func0.call(data, "value")){
+const _errs15 = errors;
+if(!(validate86(data.value, {instancePath:instancePath+"/value",parentData:data,parentDataProperty:"value",rootData}))){
+vErrors = vErrors === null ? validate86.errors : vErrors.concat(validate86.errors);
+errors = vErrors.length;
+}
+var valid0 = _errs15 === errors;
+}
+else {
+var valid0 = true;
+}
 }
 }
 }
@@ -7487,7 +7501,7 @@ return false;
 else {
 const _errs1 = errors;
 for(const key0 of Object.keys(data)){
-if(!(((((key0 === "id") || (key0 === "locals")) || (key0 === "location")) || (key0 === "name")) || (key0 === "scopes"))){
+if(!((((((key0 === "id") || (key0 === "locals")) || (key0 === "location")) || (key0 === "name")) || (key0 === "scopes")) || (key0 === "threadId"))){
 validate100.errors = [{instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"}];
 return false;
 break;
@@ -7632,6 +7646,34 @@ var valid0 = _errs14 === errors;
 }
 else {
 var valid0 = true;
+}
+if(valid0){
+if(data.threadId !== undefined && func0.call(data, "threadId")){
+let data7 = data.threadId;
+const _errs17 = errors;
+if((!(((typeof data7 == "number") && (!(data7 % 1) && !isNaN(data7))) && (isFinite(data7)))) && (data7 !== null)){
+validate100.errors = [{instancePath:instancePath+"/threadId",schemaPath:"#/properties/threadId/type",keyword:"type",params:{type: schema46.properties.threadId.type},message:"must be integer,null"}];
+return false;
+}
+if(errors === _errs17){
+if((typeof data7 == "number") && (isFinite(data7))){
+if(data7 > 4294967295 || isNaN(data7)){
+validate100.errors = [{instancePath:instancePath+"/threadId",schemaPath:"#/properties/threadId/maximum",keyword:"maximum",params:{comparison: "<=", limit: 4294967295},message:"must be <= 4294967295"}];
+return false;
+}
+else {
+if(data7 < 0 || isNaN(data7)){
+validate100.errors = [{instancePath:instancePath+"/threadId",schemaPath:"#/properties/threadId/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"}];
+return false;
+}
+}
+}
+}
+var valid0 = _errs17 === errors;
+}
+else {
+var valid0 = true;
+}
 }
 }
 }
