@@ -2,6 +2,8 @@
 
 Por decisión explícita de Iván del 11 de diciembre de 2026, el despliegue local pasa a un único contenedor. Sustituye el runner del host y los contenedores Podman por análisis de ADR-005/S04. La configuración reproducible está en [compose.yaml](../../compose.yaml) y el [manual de contenedores](../../infra/containers/README.md).
 
+El 13 de diciembre se añade [Podman rootless con Quadlet](../../DEPLOY.md) como alternativa en Linux. [rustor.container](../../infra/quadlet/rustor.container) administra la misma imagen, sin runner externo ni contenedores por análisis. Conserva los límites de Compose; Podman es el motor del contenedor y systemd se encarga de su ciclo de vida. La unidad espera salud real antes de notificar el arranque y permite reiniciar ante fallos. Los registros se envían al journal del usuario.
+
 ```mermaid
 flowchart LR
     B[Navegador] -->|HTTP mismo origen| A[API + web estática]
@@ -32,7 +34,7 @@ Cada análisis usa un grupo de procesos y un directorio `job-*` propios. Los pro
 | Contenedor completo | 2 CPU, RAM 2 GiB sin swap adicional, 256 PIDs |
 | Temporal global | tmpfs 128 MiB en `/work`, noexec/nodev/nosuid, modo 0700 |
 
-Los valores de análisis se centralizan en `crates/contracts/src/limits.rs`; los del contenedor están en Compose. No se promete memoria ni PIDs independientes por solicitud. El usuario 10001, raíz readonly, capabilities vacías y no-new-privileges son propiedades de la configuración distribuida. Un arranque manual con otras opciones puede cambiar esas propiedades: health informa funcionamiento del worker, no una certificación del perfil de Docker.
+Los valores de análisis se centralizan en `crates/contracts/src/limits.rs`; los del contenedor están en Compose y se reflejan en el Quadlet. No se promete memoria ni PIDs independientes por solicitud. El usuario 10001, raíz readonly, capabilities vacías y no-new-privileges son propiedades de la configuración distribuida. Un arranque manual con otras opciones puede cambiar esas propiedades: health informa funcionamiento del worker, no una certificación del perfil del motor de contenedores.
 
 ## Modelo y frontera de confianza
 

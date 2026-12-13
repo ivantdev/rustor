@@ -21,6 +21,7 @@ La documentación se organiza por tema. Para empezar, leer el contexto, las deci
 - [Visión general](arquitectura/vision-general.md): responsabilidades, flujo del código y navegación de pasos.
 - [Contratos](arquitectura/contratos.md): AST, API, traza, identidades y posiciones.
 - [Operación del backend](arquitectura/operacion-backend.md): aislamiento, límites y publicación.
+- [Despliegue con Podman y Quadlet](../DEPLOY.md): instalación del servicio rootless, acceso y mantenimiento.
 - [Traza ilustrativa de move](arquitectura/ejemplos/traza-move.json): ejemplo del contrato, escrito manualmente para trabajar en paralelo.
 
 ## Specs y planificación

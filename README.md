@@ -17,10 +17,14 @@ Rustor permite escribir un programa, analizarlo y recorrer su ejecución paso a 
 
 **Estudiantes:**  
 - Nelson Ivan Castellanos Betancourt
-- David Sebastian Hurtado Sanches
+- David Sebastian Hurtado Sanchez
 - Juan Camilo Rosero Santisteban
 
 ---
+
+## Material de entrega
+
+El [manual en texto plano](README.txt) explica la compilación y el uso. La [presentación del equipo](<Presentación RUSTOR.pdf>) se incluye en formato PDF.
 
 ## Ejecutar
 
@@ -47,6 +51,8 @@ RUSTOR_WEB_PORT=18088 ./infra/containers/dev.sh up
 ```
 
 En ese caso, abre http://localhost:18088 y conserva la misma variable al usar los demás comandos. Más detalles en el [manual de contenedores](infra/containers/README.md).
+
+Para un servidor Linux con Podman y Quadlet, consulta [DEPLOY.md](DEPLOY.md) y la unidad [rustor.container](infra/quadlet/rustor.container).
 
 ## Usar Rustor
 

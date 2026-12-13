@@ -8,7 +8,7 @@ Iván sustituye el despliegue de ADR-005 por un contenedor único con web/API/su
 
 Criterios vigentes del cambio:
 
-- **S04-P01:** arranque con Docker Compose en macOS/Linux, sin Podman, systemd, runner ni socket del motor en el host. Un contenedor sirve web y API.
+- **S04-P01:** arranque con Docker Compose en macOS/Linux, sin Podman, systemd, runner ni socket del motor en el host. Un contenedor sirve web y API. El 13 de diciembre se añade como alternativa autorizada Podman rootless con Quadlet en Linux: systemd administra el contenedor completo, mientras el supervisor y los análisis siguen dentro. No se recupera el runner externo.
 - **S04-P02:** worker real por análisis; un trabajo activo, cuatro en cola; fuente/stdin/revisión y errores conservados. Probe real de compilación/interpretación antes de health 200.
 - **S04-P03:** directorio temporal exclusivo y grupo de procesos por trabajo; cancelación/desconexión/deadline/salida excesiva terminan descendientes y limpian antes de liberar el cupo. Shutdown/reinicio no reutilizan archivos del trabajo anterior.
 - **S04-P04:** imagen sin root, raíz readonly, sin privilegios ni bind mounts del host; CPU/memoria/PIDs/tmpfs globales configurados. Límites de archivo, descriptores y CPU en el worker; no se afirman cuotas ni aislamiento por trabajo que ya no existen.

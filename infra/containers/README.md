@@ -2,6 +2,8 @@
 
 El contenedor incluye la web compilada, API Axum, supervisor interno, worker Rust, rustc y motor MIR con su sysroot. No requiere Podman, systemd, runner en el host, Node, pnpm ni Rust instalados fuera. Docker Desktop en macOS proporciona la VM Linux; no se montan sockets del motor ni carpetas del proyecto.
 
+En servidores Linux se puede administrar esa misma imagen con Podman rootless y Quadlet. La [guía de despliegue](../../DEPLOY.md) y la [unidad de contenedor](../quadlet/rustor.container) conservan el supervisor dentro del contenedor y los límites de este perfil.
+
 ## Arranque
 
 Desde la raíz, con Docker Engine y Compose v2 disponibles:
