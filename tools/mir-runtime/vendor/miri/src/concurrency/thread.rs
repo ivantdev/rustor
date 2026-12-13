@@ -1321,6 +1321,32 @@ pub trait EvalContextExt<'tcx>: crate::MiriInterpCxExt<'tcx> {
         }
     }
 
+    /// Rustor's bounded observer uses the same scheduler between instructions.
+    /// Keep blocking, join, and virtual time semantics in Miri itself.
+    fn rustor_schedule(&mut self) -> InterpResult<'tcx> {
+        let this = self.eval_context_mut();
+        loop {
+            match this.schedule()? {
+                SchedulingAction::ExecuteStep => return interp_ok(()),
+                SchedulingAction::SleepAndWaitForIo(duration) => {
+                    if this.machine.communicate() {
+                        this.poll_and_unblock(duration)?;
+                    } else {
+                        this.machine.monotonic_clock.sleep(duration.expect("isolated virtual timeout"));
+                    }
+                }
+            }
+        }
+    }
+
+    fn rustor_complete_thread(&mut self) -> InterpResult<'tcx> {
+        let this = self.eval_context_mut();
+        if let Poll::Ready(()) = this.run_on_stack_empty()? {
+            this.terminate_active_thread(TlsAllocAction::Deallocate)?;
+        }
+        interp_ok(())
+    }
+
     /// Run the core interpreter loop. Returns only when an interrupt occurs (an error or program
     /// termination).
     fn run_threads(&mut self) -> InterpResult<'tcx, !> {

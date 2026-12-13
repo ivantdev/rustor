@@ -671,6 +671,14 @@
             "$ref": "#/definitions/RuntimeScope"
           },
           "type": "array"
+        },
+        "threadId": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
@@ -723,6 +731,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "rustType": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "scopeId": {
           "type": [

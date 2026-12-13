@@ -206,9 +206,13 @@ impl crate::trace::RuntimeState {
             }
             if frame.locals.iter().any(|local| {
                 local
-                    .scope_id
+                    .rust_type
                     .as_ref()
-                    .is_some_and(|id| !scope_ids.contains(id))
+                    .is_some_and(|ty| ty.is_empty() || ty.len() > 4096)
+                    || local
+                        .scope_id
+                        .as_ref()
+                        .is_some_and(|id| !scope_ids.contains(id))
             }) {
                 return Err(ContractError::Invalid("ámbito de local MIR"));
             }

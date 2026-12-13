@@ -391,11 +391,13 @@ export interface RuntimeFrame {
   location: Span | null;
   name: string;
   scopes?: RuntimeScope[];
+  threadId?: number | null;
 }
 export interface RuntimeLocal {
   id?: string | null;
   moved_paths: RuntimePathPart[][];
   name: string;
+  rustType?: string | null;
   scopeId?: string | null;
   value: RuntimeValue;
 }

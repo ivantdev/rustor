@@ -124,6 +124,7 @@ function runtimeWithinLimits(runtime: RuntimeState, source: string, stdin: strin
     }
     const names = new Set<string>();
     for (const local of frame.locals) {
+      if (local.rustType != null && (!local.rustType || local.rustType.length > 4096)) return false;
       if (local.scopeId != null && !scopes.has(local.scopeId)) return false;
       if (!local.name || names.has(local.id ?? local.name) || !runtimeValueTreeValid(runtime, local.value)) return false;
       names.add(local.id ?? local.name);

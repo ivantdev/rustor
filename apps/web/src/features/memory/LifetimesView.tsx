@@ -91,6 +91,33 @@ export const LifetimesView = memo(function LifetimesView({
           </Button>
         </div>
       </div>
+      <div className={styles.navigator}>
+        <label>
+          Ventana
+          <input
+            aria-label="Posición de ventana de lifetimes"
+            type="range"
+            min="0"
+            max={Math.max(0, trace.snapshots.length - windowSize)}
+            value={start}
+            onChange={(e) => setOffset(Number(e.target.value))}
+          />
+        </label>
+        <label>
+          Ir al paso
+          <input
+            aria-label="Ir al paso de lifetimes"
+            type="number"
+            min="0"
+            max={trace.snapshots.length - 1}
+            value={cursor}
+            onChange={(e) => {
+              if (e.target.value !== '')
+                seek(Math.max(0, Math.min(trace.snapshots.length - 1, Number(e.target.value))));
+            }}
+          />
+        </label>
+      </div>
       <div className={styles.stage}>
         <section
           className={styles.scroll}
@@ -236,7 +263,7 @@ export const LifetimesView = memo(function LifetimesView({
             ) : null}
           </div>
           {!lanes.length ? (
-            <p className={styles.empty}>Esta traza no contiene bindings observables.</p>
+            <p className={styles.empty}>No hay bindings registrados en esta traza.</p>
           ) : null}
         </section>
         <div className={styles.context}>
@@ -259,7 +286,7 @@ export const LifetimesView = memo(function LifetimesView({
       </div>
       <p className={styles.disclaimer}>
         {trace.snapshots.some((step) => step.runtime)
-          ? 'MIR: presencia observada de valores; lifetimes y permisos no registrados.'
+          ? 'MIR: valores observados en el hilo activo. Los huecos no significan que un valor haya terminado; lifetimes y permisos no registrados.'
           : 'Modelo didáctico de validez y préstamos registrados; no son regiones internas exactas del compilador.'}
       </p>
     </div>

@@ -29,6 +29,8 @@ use super::mvalue::{MMemorySegment, MPathSegment, MValue};
 pub struct MLocal {
     pub id: String,
     pub name: String,
+    #[serde(rename = "rustType")]
+    pub rust_type: String,
     pub value: MValue,
     pub moved_paths: Vec<Vec<MPathSegment>>,
     #[serde(skip)]
@@ -37,6 +39,8 @@ pub struct MLocal {
 
 #[derive(Serialize, Debug)]
 pub struct MFrame<L> {
+    #[serde(rename = "threadId")]
+    pub thread_id: u32,
     pub id: String,
     pub name: String,
     pub body_span: CharRange,
@@ -101,6 +105,8 @@ impl<'tcx> MovedPlaces<'tcx> {
 pub struct VisEvaluator<'tcx> {
     local_generations: std::collections::HashMap<(u64, Local), u64>,
     frame_ids: Vec<u64>,
+    active_thread: ThreadId,
+    thread_states: HashMap<ThreadId, (Vec<u64>, MovedPlaces<'tcx>)>,
     next_frame_id: u64,
     pub deadline: std::time::Instant,
     pub instructions: u64,
@@ -199,6 +205,8 @@ impl<'tcx> VisEvaluator<'tcx> {
             memory_map: RefCell::default(),
             moved_places: RefCell::new(MovedPlaces::new()),
             frame_ids: vec![1],
+            active_thread: ThreadId::MAIN_THREAD,
+            thread_states: HashMap::new(),
             next_frame_id: 2,
             deadline: std::time::Instant::now() + std::time::Duration::from_secs(2),
             instructions: 0,
@@ -315,6 +323,7 @@ impl<'tcx> VisEvaluator<'tcx> {
                 interp_ok(MLocal {
                     id: self.local_id(global_index, local),
                     name,
+                    rust_type: op_ty.layout.ty.to_string(),
                     value,
                     moved_paths,
                     declaration: frame.body().var_debug_info.iter().find(|info| {
@@ -325,6 +334,7 @@ impl<'tcx> VisEvaluator<'tcx> {
             .collect::<InterpResult<'_, Vec<_>>>()?;
 
         interp_ok(MFrame {
+            thread_id: self.ecx.active_thread().to_u32(),
             id: format!("frame:{}", self.frame_ids[global_index]),
             name,
             body_span,
@@ -472,6 +482,16 @@ impl<'tcx> VisEvaluator<'tcx> {
         &self,
         current_loc: MirLoc<'tcx>,
     ) -> InterpResult<'tcx, Option<MStep<MirLoc<'tcx>>>> {
+        // Observer reads must not enter the program's race history. Keep the
+        // detector enabled for every interpreted instruction and synchronization.
+        self.ecx
+            .rustor_observe(|| self.build_step_observed(current_loc))
+    }
+
+    fn build_step_observed(
+        &self,
+        current_loc: MirLoc<'tcx>,
+    ) -> InterpResult<'tcx, Option<MStep<MirLoc<'tcx>>>> {
         log::trace!("Building step for {current_loc:?}");
 
         log::trace!("Building stack");
@@ -488,6 +508,15 @@ impl<'tcx> VisEvaluator<'tcx> {
     }
 
     /// Get the stack frames for functions defined in the local crate
+    pub fn current_source_location(&self) -> Option<(DefId, Span)> {
+        let frame = self.local_frames().last()?.frame;
+        let span = match frame.current_loc() {
+            Either::Left(location) => frame.body().source_info(location).span,
+            Either::Right(span) => span,
+        };
+        Some((frame.instance().def_id(), span))
+    }
+
     fn local_frames(&self) -> impl Iterator<Item = LocalFrame<'_, 'tcx>> {
         let stack = Machine::stack(&self.ecx);
         let n = stack.len();
@@ -567,6 +596,29 @@ impl<'tcx> VisEvaluator<'tcx> {
             if Machine::stack(&self.ecx).len() > 128 {
                 throw_unsup_format!("RUSTOR_LIMIT: recursion");
             }
+            self.ecx.rustor_schedule()?;
+            let thread = self.ecx.active_thread();
+            if thread != self.active_thread {
+                let (ids, moves) = self
+                    .thread_states
+                    .remove(&thread)
+                    .unwrap_or_else(|| (Vec::new(), MovedPlaces::new()));
+                let previous_ids = std::mem::replace(&mut self.frame_ids, ids);
+                let previous_moves = self.moved_places.replace(moves);
+                self.thread_states
+                    .insert(self.active_thread, (previous_ids, previous_moves));
+                self.active_thread = thread;
+            }
+            let depth = Machine::stack(&self.ecx).len();
+            self.frame_ids.truncate(depth);
+            while self.frame_ids.len() < depth {
+                self.frame_ids.push(self.next_frame_id);
+                self.next_frame_id += 1;
+            }
+            self.moved_places
+                .borrow_mut()
+                .0
+                .resize_with(depth, HashSet::new);
             let local_frames = self.local_frames().collect::<Vec<_>>();
             let n_local_frames = local_frames.len();
 
@@ -618,6 +670,10 @@ impl<'tcx> VisEvaluator<'tcx> {
                         });
                     }
                 }
+            }
+            if !more_work && self.active_thread != ThreadId::MAIN_THREAD {
+                self.ecx.rustor_complete_thread()?;
+                continue;
             }
             self.frame_ids.truncate(n_after);
             while self.frame_ids.len() < n_after {

@@ -10,20 +10,7 @@ import {
   useNodesInitialized,
   useUpdateNodeInternals,
 } from '@xyflow/react';
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ChevronDown,
-  ChevronUp,
-  Focus,
-  Minus,
-  Move,
-  Plus,
-  RotateCcw,
-  Scan,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, Focus, Minus, Move, Plus, RotateCcw, Scan } from 'lucide-react';
 import { type CSSProperties, memo, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
@@ -38,6 +25,7 @@ import { boundedNumber, readPreference, writePreference } from '@/features/works
 
 import { connectionPath } from './edgeRouting';
 import { MemoryPorts as Ports } from './MemoryPorts';
+import { tableColumns } from './tableSizing';
 import { ValueExplorer } from './ValueExplorer';
 
 import surface from './CanvasSurface.module.css';
@@ -59,11 +47,10 @@ function TrackingEyes() {
 function MemoryTable({ id, data }: NodeProps<TableNode>) {
   const tableId = useId();
   const update = useUpdateNodeInternals();
-  const [moving, setMoving] = useState(false);
   const columnCount = data.table === 'scopes' ? 3 : data.table === 'heap' ? 5 : 4;
   useEffect(() => {
     update(id);
-  }, [id, data.rows, data.collapsed, data.expanded, data.selectedId, moving, update]);
+  }, [id, data.rows, data.collapsed, data.expanded, data.selectedId, update]);
   if (data.region)
     return (
       <section className={styles.heapRegion} aria-label="Región de memoria Heap">
@@ -76,9 +63,8 @@ function MemoryTable({ id, data }: NodeProps<TableNode>) {
         <button
           type="button"
           className={styles.grip}
-          aria-label={`Mover ${data.title}. Usa las flechas o abre los controles`}
-          aria-expanded={moving}
-          onClick={() => setMoving(!moving)}
+          aria-label={`Mover ${data.title}`}
+          title="Arrastra o usa las flechas del teclado"
           onKeyDown={(event) => {
             const delta: Record<string, [number, number]> = {
               ArrowLeft: [-24, 0],
@@ -98,7 +84,11 @@ function MemoryTable({ id, data }: NodeProps<TableNode>) {
         </button>
         <h2>{data.title}</h2>
         <span className={styles.count}>
-          {data.allRows.filter((r) => !r.group && (data.table === 'scopes' || !r.parent)).length}
+          {
+            data.allRows.filter(
+              (r) => !r.group && (data.table === 'scopes' || (r.depth ?? 0) === 0),
+            ).length
+          }
         </span>
         <button
           type="button"
@@ -117,32 +107,14 @@ function MemoryTable({ id, data }: NodeProps<TableNode>) {
             ))
           : null}
       </header>
-      {moving ? (
-        <div className={`nodrag ${styles.moveControls}`}>
-          <span>Mover tabla</span>
-          {[
-            [ArrowLeft, -80, 0, 'izquierda'],
-            [ArrowUp, 0, -80, 'arriba'],
-            [ArrowDown, 0, 80, 'abajo'],
-            [ArrowRight, 80, 0, 'derecha'],
-          ].map(([Icon, x, y, label]) => {
-            const MoveIcon = Icon as typeof ArrowLeft;
-            return (
-              <button
-                type="button"
-                key={String(label)}
-                aria-label={`Mover ${data.title} a la ${label}`}
-                onClick={() => data.onMove(id, Number(x), Number(y))}
-              >
-                <MoveIcon size={14} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
       {!data.collapsed ? (
         <table className={styles.table}>
           <caption className="visually-hidden">{data.title}</caption>
+          <colgroup>
+            {tableColumns(data.table, data.rows).map((width, index) => (
+              <col key={index} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">
@@ -171,7 +143,34 @@ function MemoryTable({ id, data }: NodeProps<TableNode>) {
             const expanded = data.expanded.has(row.id);
             const detailsId = `${tableId}-details-${rowIndex}`;
             const headerId = `${tableId}-row-${rowIndex}`;
-            const details = data.table !== 'scopes' && (row.details?.length || children);
+            const details =
+              !row.group && data.table !== 'scopes' && (row.details?.length || children);
+            if (row.group)
+              return (
+                <tbody key={row.id} className={styles.rowGroup}>
+                  <tr className={styles.groupRow}>
+                    <th colSpan={columnCount} scope="row" className={styles.rowName}>
+                      <Ports id={row.id} active={data.activePorts} />
+                      <div style={{ paddingInlineStart: Math.min(row.depth ?? 0, 5) * 12 }}>
+                        <button
+                          type="button"
+                          className={`nodrag ${styles.selectRow}`}
+                          aria-expanded={!data.expanded.has(`fold:${row.id}`)}
+                          onClick={() => data.onExpand(`fold:${row.id}`)}
+                        >
+                          <ChevronDown
+                            size={13}
+                            className={
+                              data.expanded.has(`fold:${row.id}`) ? undefined : styles.rotated
+                            }
+                          />{' '}
+                          {row.label}
+                        </button>
+                      </div>
+                    </th>
+                  </tr>
+                </tbody>
+              );
             return (
               <tbody
                 key={row.id}
@@ -203,31 +202,14 @@ function MemoryTable({ id, data }: NodeProps<TableNode>) {
                           />
                         </button>
                       ) : null}
-                      {row.group ? (
-                        <button
-                          type="button"
-                          className={`nodrag ${styles.selectRow}`}
-                          aria-expanded={!data.expanded.has(`fold:${row.id}`)}
-                          onClick={() => data.onExpand(`fold:${row.id}`)}
-                        >
-                          <ChevronDown
-                            size={13}
-                            className={
-                              data.expanded.has(`fold:${row.id}`) ? undefined : styles.rotated
-                            }
-                          />{' '}
-                          {row.label}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className={`nodrag ${styles.selectRow}`}
-                          aria-pressed={row.entityId === data.selectedId}
-                          onClick={() => data.onSelect(row.entityId)}
-                        >
-                          {row.label}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className={`nodrag ${styles.selectRow}`}
+                        aria-pressed={row.entityId === data.selectedId}
+                        onClick={() => data.onSelect(row.entityId)}
+                      >
+                        {row.label}
+                      </button>
                     </div>
                   </th>
                   {data.table === 'heap' ? (

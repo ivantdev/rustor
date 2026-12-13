@@ -96,8 +96,9 @@ if GROUP in ("all", "observer"):
     fixture("scanner-binary.rs", "5\n10101\n", "1\n")
     source = (ROOT / "examples/extended-language/scanner-binary.rs").read_text()
     result, _ = analyze(source)
-    assert result["outcome"] == "diagnostics", result
-    assert any("panic" in d["message"] for d in result["diagnostics"]), result
+    assert result["outcome"] == "trace", result
+    assert any("panic" in d["message"] for d in result["trace"]["diagnostics"]), result
+    assert "interrumpida" in result["trace"]["snapshots"][-1]["events"][-1]["message"]
     assert "noalloc" not in json.dumps(result)
     print("scanner EOF: program panic, not observer dereference", flush=True)
 
@@ -183,10 +184,16 @@ if GROUP in ("all", "policy"):
         ("include-alias", 'use std::include_str as print; fn main() { print!("/etc/passwd"); }'),
         ("environment", 'fn main() { println!("{}", env!("HOME")); }'),
         ("unsafe", 'fn main() { unsafe { std::ptr::read_volatile(&1); } }'),
-        ("thread", 'fn main() { let _ = std::thread::spawn(|| println!("parallel")); }'),
     ]:
         result, _ = analyze(source)
-        assert result["outcome"] == "diagnostics", (name, result)
+        if result["outcome"] == "trace":
+            # Runtime denials retain their real prefix, never successful effects.
+            trace = result["trace"]
+            assert any(d["origin"] == "model" and d["severity"] == "error" for d in trace["diagnostics"]), name
+            assert trace["snapshots"][-1]["stdout"] == "", name
+            assert "interrumpida" in trace["snapshots"][-1]["events"][-1]["message"], name
+        else:
+            assert result["outcome"] == "diagnostics", (name, result)
         print(name + ": denied", flush=True)
 
 

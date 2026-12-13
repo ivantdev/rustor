@@ -152,21 +152,6 @@
   color: var(--text-muted);
   font: 11px var(--font-body);
 }
-.table > :is(thead, tbody) > tr > th:first-child {
-  width: 25%;
-}
-.table > thead > tr > th:nth-child(2) {
-  width: 18%;
-}
-.table > thead > tr > th:last-child {
-  width: 20%;
-}
-[data-table='scopes'] .table > :is(thead, tbody) > tr > th:first-child {
-  width: 44%;
-}
-[data-table='scopes'] .table > thead > tr > th:last-child {
-  width: 28%;
-}
 .table > tbody > tr > td:nth-child(2) {
   color: var(--turquoise);
 }
@@ -241,7 +226,8 @@
 }
 .state {
   font: 10px var(--font-body);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: normal;
   color: var(--text-muted);
 }
 .table .detailCell {
@@ -341,22 +327,6 @@
 :global([data-motion='reduce']) .eyes b {
   transition: none;
 }
-.moveControls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px;
-  font-size: 11px;
-}
-.moveControls button {
-  min-width: 28px;
-  min-height: 28px;
-  border: 1px solid var(--border);
-  background: var(--surface-high);
-  color: var(--text);
-  border-radius: 4px;
-}
 .hint,
 .tools {
   display: flex;
@@ -444,22 +414,6 @@
 }
 .flow :global(.react-flow__attribution a) {
   color: var(--text);
-}
-
-[data-table='heap'] .table > thead > tr > th:first-child {
-  width: 28%;
-}
-[data-table='heap'] .table > thead > tr > th:nth-child(2) {
-  width: 12%;
-}
-[data-table='heap'] .table > thead > tr > th:nth-child(3) {
-  width: 14%;
-}
-[data-table='heap'] .table > thead > tr > th:nth-child(4) {
-  width: 30%;
-}
-[data-table='heap'] .table > thead > tr > th:last-child {
-  width: 16%;
 }
 
 .table > thead > tr > th {

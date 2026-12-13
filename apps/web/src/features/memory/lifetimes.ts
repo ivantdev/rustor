@@ -1,7 +1,8 @@
 import type { Trace } from '@rustor/contracts-web';
 
 import { scopeName, stateLabel } from './presentation';
-import { runtimeItems } from './runtime';
+import { runtimeLocalId } from './runtime';
+import { valueType } from './runtimePresentation';
 
 export type LifetimeCell = { state: string; tone: 'owner' | 'loan' | 'inactive'; note: string };
 export type LifetimeLane = {
@@ -37,23 +38,26 @@ export function lifetimeLanes(trace: Trace): LifetimeLane[] {
       lanes.get(id)!.cells.set(index, cell);
     };
     if (step.runtime) {
-      for (const item of runtimeItems(step.runtime).values) {
-        if (item.kind !== 'stack' || item.id !== item.rootId) continue;
-        add(
-          item.id,
-          item.label,
-          item.value.type === 'Adt' ? item.value.value.name : item.value.type,
-          item.frameName ?? 'Stack',
-          {
-            state: item.moved
-              ? 'Movido'
-              : item.value.type === 'Unallocated'
-                ? 'No disponible'
-                : 'Observado',
-            tone: item.moved || item.value.type === 'Unallocated' ? 'inactive' : 'owner',
-            note: 'Presencia en snapshot MIR; permisos y lifetime no registrados.',
-          },
-        );
+      for (const frame of step.runtime.stack.frames) {
+        const scopePath = (id: string | null | undefined): string => {
+          const scope = frame.scopes?.find((s) => s.id === id);
+          return scope ? `${scopePath(scope.parentId)} / ${scope.name}` : '';
+        };
+        for (const local of frame.locals) {
+          const moved = local.moved_paths.some((path) => !path.length);
+          const unavailable = local.value.type === 'Unallocated';
+          add(
+            runtimeLocalId(frame.id, local.id ?? local.name),
+            local.name,
+            valueType(local.value, local.rustType ?? undefined),
+            `${frame.threadId == null ? '' : `Hilo ${frame.threadId} · `}${frame.name} · ${frame.id}${scopePath(local.scopeId)}`,
+            {
+              state: moved ? 'Movido' : unavailable ? 'No disponible' : 'Observado',
+              tone: moved || unavailable ? 'inactive' : 'owner',
+              note: 'Presencia en snapshot MIR del hilo activo; permisos y lifetime no registrados.',
+            },
+          );
+        }
       }
     } else {
       for (const binding of step.bindings) {

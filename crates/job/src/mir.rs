@@ -11,7 +11,7 @@ use rustor_contracts::{
     trace::{
         Compiler, CompilerStatus, ExecutionKind, Frame, RuntimeState, Snapshot, Trace, TraceEvent,
     },
-    Edition, SourceIndex, CONTRACT_VERSION,
+    Edition, SourceIndex, Span, CONTRACT_VERSION,
 };
 use rustor_runner_protocol::{WorkerFailure, WorkerRequest, WorkerResult};
 use serde::Deserialize;
@@ -216,6 +216,13 @@ struct Run {
     stderr: String,
     #[serde(rename = "stdinOffset")]
     stdin_offset: usize,
+    #[serde(default)]
+    failure: Option<ExecutionFailure>,
+}
+#[derive(Deserialize)]
+struct ExecutionFailure {
+    message: String,
+    span: Option<Span>,
 }
 
 pub fn analyze(
@@ -282,19 +289,22 @@ pub fn analyze(
     })?;
     let _ = std::fs::remove_file(work.join("main.rs"));
     let _ = std::fs::remove_file(work.join("stdin.json"));
-    let result: Output =
-        serde_json::from_slice(&output.stdout).map_err(|_| WorkerFailure::Internal)?;
     let index = SourceIndex::new(source).map_err(|_| WorkerFailure::Limit)?;
-    let diagnostics = Normalizer::new("main.rs", &index)
+    let mut diagnostics = Normalizer::new("main.rs", &index)
         .parse(&String::from_utf8_lossy(&output.stderr))
         .diagnostics;
+    // Some deny-by-default MIR lints are emitted lazily. Real rustc errors
+    // always take precedence over an interpreter payload, including a failed
+    // or incomplete one; a rejected program cannot yield an accepted trace.
+    if diagnostics.iter().any(Diagnostic::is_error) {
+        return Ok(WorkerResult::Diagnostics {
+            stage: AnalysisStage::Compile,
+            diagnostics,
+        });
+    }
+    let result: Output =
+        serde_json::from_slice(&output.stdout).map_err(|_| WorkerFailure::Internal)?;
     if result.outcome == "compile" {
-        if diagnostics.iter().any(Diagnostic::is_error) {
-            return Ok(WorkerResult::Diagnostics {
-                stage: AnalysisStage::Compile,
-                diagnostics,
-            });
-        }
         return Err(WorkerFailure::Internal);
     }
     if result.outcome != "trace" {
@@ -310,6 +320,17 @@ pub fn analyze(
         ));
     }
     let run = result.trace.ok_or(WorkerFailure::Internal)?;
+    if let Some(failure) = &run.failure {
+        diagnostics.insert(0, Diagnostic {
+            origin: DiagnosticOrigin::Model,
+            severity: Severity::Error,
+            code: Some("mir_execution_error".into()),
+            message: format!("La interpretación se interrumpió: {}", failure.message),
+            explanation: Some("Los pasos anteriores siguen disponibles. El estado final conserva la última memoria observada; no representa ejecución posterior al fallo.".into()),
+            span: failure.span,
+            related: vec![],
+        });
+    }
     let mut trace = Trace {
         contract_version: CONTRACT_VERSION,
         trace_id: format!("trace:{}", input.job_id),
@@ -379,25 +400,48 @@ pub fn analyze(
             runtime: Some(runtime),
         });
     }
-    trace.snapshots.push(Snapshot {
-        index: trace.snapshots.len() as u32,
-        span: None,
-        events: vec![TraceEvent::End {
-            message: "La ejecución terminó; la navegación usa snapshots locales.".into(),
-        }],
-        frames: vec![],
-        scopes: vec![],
-        bindings: vec![],
-        heap: vec![],
-        loans: vec![],
-        stdout: run.stdout,
-        runtime: Some(RuntimeState {
-            stack: rustor_contracts::trace::RuntimeStack { frames: vec![] },
-            heap: Default::default(),
-            stdin_offset: run.stdin_offset,
-            stderr: run.stderr,
-        }),
-    });
+    let terminal = if run.failure.is_some() {
+        // Do not manufacture stack unwinding, drops, or a successful empty heap.
+        // Only replay the last state actually captured before the interruption.
+        let mut terminal = trace.snapshots.last().unwrap().clone();
+        terminal.index = trace.snapshots.len() as u32;
+        terminal.span = run
+            .failure
+            .as_ref()
+            .and_then(|failure| failure.span)
+            .or(terminal.span);
+        terminal.events = vec![TraceEvent::End {
+            message: "Ejecución interrumpida. Último estado de memoria registrado antes del fallo."
+                .into(),
+        }];
+        terminal.stdout = run.stdout;
+        if let Some(runtime) = &mut terminal.runtime {
+            runtime.stdin_offset = run.stdin_offset;
+            runtime.stderr = run.stderr;
+        }
+        terminal
+    } else {
+        Snapshot {
+            index: trace.snapshots.len() as u32,
+            span: None,
+            events: vec![TraceEvent::End {
+                message: "La ejecución terminó; la navegación usa snapshots locales.".into(),
+            }],
+            frames: vec![],
+            scopes: vec![],
+            bindings: vec![],
+            heap: vec![],
+            loans: vec![],
+            stdout: run.stdout,
+            runtime: Some(RuntimeState {
+                stack: rustor_contracts::trace::RuntimeStack { frames: vec![] },
+                heap: Default::default(),
+                stdin_offset: run.stdin_offset,
+                stderr: run.stderr,
+            }),
+        }
+    };
+    trace.snapshots.push(terminal);
     trace.validate().map_err(|error| match error {
         rustor_contracts::ContractError::Limit(_) => WorkerFailure::Limit,
         _ => WorkerFailure::Internal,

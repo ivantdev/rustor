@@ -389,3 +389,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.documentTabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background: var(--surface-lowest);
+}
+.documentTabs > button {
+  flex-shrink: 0;
+}
+.documentEditor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.loading {
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}

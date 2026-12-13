@@ -9,6 +9,7 @@ import {
   createTableModel,
   visibleRow,
 } from '@/features/memory/tableModel';
+import { tableColumns } from '@/features/memory/tableSizing';
 import {
   type Positions,
   isPositions,
@@ -73,7 +74,7 @@ export function useMemoryTables(
   const model = useMemo(() => createTableModel(step), [step]);
   const [positions, setPositions] = useWorkspacePreference<Positions>(
     'table-positions',
-    initialPositions,
+    {},
     isPositions,
   );
   const [collapsed, setCollapsed] = useState<Set<string>>(
@@ -105,7 +106,9 @@ export function useMemoryTables(
         Object.entries(model.rows).map(([table, rows]) => [
           table,
           rows.filter((row) => {
-            if (table !== 'scopes') return !row.parent;
+            if (table === 'heap') return !row.parent;
+            if (table === 'stack' && row.parent && !rows.find((r) => r.id === row.parent)?.group)
+              return false;
             let parent = row.parent;
             while (parent) {
               if (expanded.has(`fold:${parent}`)) return false;
@@ -119,12 +122,16 @@ export function useMemoryTables(
   );
   const allocations = model.rows.heap.filter((row) => !row.parent);
   const allocationPositions = new Map<string, { x: number; y: number }>();
-  let nextAllocationY = initialPositions.heap.y;
+  let nextAllocationY = Math.max(
+    initialPositions.heap.y,
+    (measurements.stack?.height ?? 250) + 100,
+  );
   for (const root of allocations) {
     const id = `allocation:${root.id}`;
     allocationPositions.set(id, { x: initialPositions.heap.x, y: nextAllocationY });
     nextAllocationY += (measurements[id]?.height ?? 140) + 32;
   }
+  const stackX = tableColumns('scopes', visible.scopes).reduce((a, b) => a + b, 0) + 80;
   const cards = [
     {
       id: 'scopes',
@@ -140,7 +147,7 @@ export function useMemoryTables(
       title: tableTitles.stack,
       rows: visible.stack,
       allRows: model.rows.stack,
-      position: initialPositions.stack,
+      position: { ...initialPositions.stack, x: stackX },
     },
     ...allocations.map((root) => {
       const id = `allocation:${root.id}`;
@@ -153,7 +160,7 @@ export function useMemoryTables(
         allRows: model.rows.heap.filter(
           (row) => row.id === root.id || row.id.startsWith(`${root.id}/`),
         ),
-        position,
+        position: { ...position, x: stackX },
       };
     }),
   ];
@@ -165,7 +172,9 @@ export function useMemoryTables(
     id: card.id,
     type: 'table',
     position: positions[card.id] ?? card.position,
-    width: collapsed.has(card.id) ? 248 : card.table === 'scopes' ? 330 : 510,
+    width: collapsed.has(card.id)
+      ? 248
+      : tableColumns(card.table, card.rows).reduce((a, b) => a + b, 0),
     measured: measurements[card.id],
     dragHandle: '.table-drag-handle',
     selectable: true,
@@ -368,7 +377,7 @@ export function useMemoryTables(
       );
     },
     reset: () => {
-      setPositions(initialPositions);
+      setPositions({});
       setAnnouncement('Distribución restablecida');
     },
   };

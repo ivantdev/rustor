@@ -714,6 +714,11 @@ impl GlobalDataRaceHandler {
 /// Evaluation context extensions.
 impl<'tcx> EvalContextExt<'tcx> for MiriInterpCx<'tcx> {}
 pub trait EvalContextExt<'tcx>: MiriInterpCxExt<'tcx> {
+    /// Observe paused program memory without adding reads to its race history.
+    fn rustor_observe<R>(&self, op: impl FnOnce() -> R) -> R {
+        self.eval_context_ref().allow_data_races_ref(|_| op())
+    }
+
     /// Perform an atomic read operation at the memory location.
     fn read_scalar_atomic(
         &self,

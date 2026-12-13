@@ -17,7 +17,9 @@ export type RuntimeItem = {
   frameIndex?: number;
   frameId?: string;
   frameName?: string;
+  threadId?: number;
   scopeId?: string;
+  rustType?: string;
   moved: boolean;
   movedPaths?: RuntimePathPart[][];
   parts: RuntimePathPart[];
@@ -27,6 +29,7 @@ export type RuntimeFrameItem = {
   id: string;
   index: number;
   name: string;
+  threadId?: number;
   location: Snapshot['span'];
   localIds: string[];
   scopes: RuntimeScope[];
@@ -198,6 +201,7 @@ export function runtimeItems(runtime: RuntimeState): {
     id: runtimeFrameId(frame.id),
     index,
     name: frame.name,
+    threadId: frame.threadId ?? undefined,
     location: frame.location,
     localIds: frame.locals.map((local) => runtimeLocalId(frame.id, local.id ?? local.name)),
     scopes: frame.scopes ?? [],
@@ -213,6 +217,7 @@ export function runtimeItems(runtime: RuntimeState): {
           label: child.label,
           path: `${item.path}.summary`,
           value: child.value,
+          rustType: undefined,
         });
         return;
       }
@@ -224,6 +229,7 @@ export function runtimeItems(runtime: RuntimeState): {
         label: child.label,
         path: `${item.path}${child.part.type === 'Field' ? `.${child.label}` : child.label}`,
         value: child.value,
+        rustType: undefined,
         parts,
         moved: wasMoved(item.movedPaths ?? [], parts),
         movedPaths: item.movedPaths,
@@ -243,7 +249,9 @@ export function runtimeItems(runtime: RuntimeState): {
         frameIndex,
         frameId: frame.id,
         frameName: frame.name,
+        threadId: frame.threadId ?? undefined,
         scopeId: local.scopeId ?? undefined,
+        rustType: local.rustType ?? undefined,
         moved: wasMoved(local.moved_paths, []),
         movedPaths: local.moved_paths,
         parts: [],

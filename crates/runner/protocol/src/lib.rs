@@ -126,6 +126,9 @@ impl WorkerResult {
                     && trace.validate().is_ok()
                     && trace.diagnostics.iter().all(|item| {
                         item.origin == DiagnosticOrigin::Rustc && item.severity != Severity::Error
+                            || item.origin == DiagnosticOrigin::Model
+                                && item.severity == Severity::Error
+                                && item.code.as_deref() == Some("mir_execution_error")
                     })
             }
             Self::Diagnostics { stage, diagnostics } => {
@@ -197,6 +200,43 @@ pub async fn send<T: Serialize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interrupted_trace_accepts_execution_error_but_rejects_other_errors() {
+        let mut trace: Trace = serde_json::from_str(include_str!(
+            "../../../../docs/arquitectura/ejemplos/traza-move.json"
+        ))
+        .unwrap();
+        let request = AnalyzeRequest {
+            contract_version: trace.contract_version,
+            client_revision: trace.client_revision,
+            source: trace.source.clone(),
+            stdin: trace.stdin.clone(),
+        };
+        trace.diagnostics.push(Diagnostic {
+            origin: DiagnosticOrigin::Model,
+            severity: Severity::Error,
+            code: Some("mir_execution_error".into()),
+            message: "Ejecución interrumpida".into(),
+            explanation: None,
+            span: None,
+            related: vec![],
+        });
+        let mut result = WorkerResult::Trace {
+            trace: Box::new(trace),
+        };
+        assert!(result.valid_for(&request));
+        let WorkerResult::Trace { trace } = &mut result else {
+            unreachable!()
+        };
+        trace.diagnostics.last_mut().unwrap().code = Some("otro_error".into());
+        assert!(!result.valid_for(&request));
+        let WorkerResult::Trace { trace } = &mut result else {
+            unreachable!()
+        };
+        trace.diagnostics.last_mut().unwrap().origin = DiagnosticOrigin::Rustc;
+        assert!(!result.valid_for(&request));
+    }
 
     #[tokio::test]
     async fn oversized_frame_is_rejected_from_its_prefix() {
