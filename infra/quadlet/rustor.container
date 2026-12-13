@@ -1,0 +1,44 @@
+[Unit]
+Description=Rustor - visualizador de memoria de Rust
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Container]
+Image=localhost/rustor:local
+Pull=never
+ContainerName=rustor
+PublishPort=127.0.0.1:8088:8080
+
+User=10001
+Group=10001
+RunInit=true
+ReadOnly=true
+ReadOnlyTmpfs=false
+Tmpfs=/work:rw,nosuid,nodev,noexec,size=128m,mode=0700,uid=10001,gid=10001
+DropCapability=all
+NoNewPrivileges=true
+
+PidsLimit=256
+# These settings have no dedicated Quadlet keys in Podman 4.9.
+PodmanArgs=--cpus=2 --memory=2g --memory-swap=2g --stop-signal=SIGTERM --stop-timeout=25
+
+HealthCmd=/usr/local/bin/rustor-api healthcheck
+HealthInterval=5s
+HealthTimeout=4s
+HealthStartPeriod=30s
+HealthRetries=6
+HealthOnFailure=kill
+
+LogDriver=journald
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=120s
+TimeoutStopSec=35s
+# Quadlet 4.9 notifies when conmon starts, so wait for readiness separately.
+# Double dollars escape systemd expansion and reach the shell as single dollars.
+ExecStartPost=/bin/sh -ec 'while :; do status=$$(/usr/bin/podman inspect --format "{{.State.Health.Status}}" rustor); case "$$status" in healthy) exit 0;; unhealthy) exit 1;; esac; sleep 1; done'
+
+[Install]
+WantedBy=default.target
