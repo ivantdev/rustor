@@ -14,7 +14,8 @@ Group=10001
 RunInit=true
 ReadOnly=true
 ReadOnlyTmpfs=false
-Tmpfs=/work:rw,nosuid,nodev,noexec,size=128m,mode=0700,uid=10001,gid=10001
+# Podman 4.9 rejects explicit uid/gid here; U uses the container User/Group.
+Tmpfs=/work:rw,nosuid,nodev,noexec,size=128m,mode=0700,U
 DropCapability=all
 NoNewPrivileges=true
 

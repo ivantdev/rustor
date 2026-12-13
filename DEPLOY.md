@@ -100,7 +100,7 @@ No se requieren volúmenes persistentes: los trabajos usan `/work` temporal y se
 
 ## Recursos y comprobación
 
-La unidad conserva el perfil de [compose.yaml](compose.yaml): UID/GID `10001:10001`, raíz de solo lectura, capabilities vacías, `no-new-privileges`, init, 2 CPU, 2 GiB de RAM sin swap adicional, 256 PIDs y `/work` de 128 MiB en tmpfs con `noexec,nodev,nosuid`. CPU, memoria, swap y opciones de parada se pasan mediante `PodmanArgs`, compatibles con 4.9, en lugar de claves de versiones posteriores de Quadlet. Podman dispone de 25 segundos para parar; systemd concede 35 para completar la parada y retirada del contenedor. Los límites de análisis y admisión se describen en [operación](docs/arquitectura/operacion-backend.md#presupuestos-efectivos).
+La unidad conserva el perfil de [compose.yaml](compose.yaml): UID/GID `10001:10001`, raíz de solo lectura, capabilities vacías, `no-new-privileges`, init, 2 CPU, 2 GiB de RAM sin swap adicional, 256 PIDs y `/work` de 128 MiB en tmpfs con `noexec,nodev,nosuid`. En Podman, `U` asigna ese tmpfs al usuario y grupo del contenedor, con modo `0700`; no se pasan `uid=` ni `gid=` a `Tmpfs=`, porque el parser de Podman 4.9 los rechaza. CPU, memoria, swap y opciones de parada se pasan mediante `PodmanArgs`, compatibles con 4.9, en lugar de claves de versiones posteriores de Quadlet. Podman dispone de 25 segundos para parar; systemd concede 35 para completar la parada y retirada del contenedor. Los límites de análisis y admisión se describen en [operación](docs/arquitectura/operacion-backend.md#presupuestos-efectivos).
 
 Para verificar los límites efectivos una vez arrancado:
 
@@ -125,11 +125,30 @@ Estos dos scripts no dependen de Compose. `verify-container.py` y `verify-lifecy
 | --- | --- |
 | `rustor.service` no existe | Revisar ubicación, versión de Podman y errores del generador con el comando inferior. |
 | No se encuentra la imagen | Comprobar `Image=` con `podman image inspect` como el mismo usuario, sin `sudo`. |
+| `unknown mount option "uid=10001"` | Sustituir la línea `Tmpfs=` por la indicada debajo, conservando `User=10001` y `Group=10001`. |
 | No conecta con el bus de usuario | Usar una sesión del usuario del servicio y comprobar que su gestor systemd esté activo. |
 | Puerto ocupado | Cambiar el puerto de host en `PublishPort=` y reiniciar; no cambiar el interno `8080`. |
 | Falla por memoria, CPU o PIDs | Revisar cgroups v2, controladores y delegación con `podman info` y el journal. |
 | No pasa a `healthy` | Consultar el journal y `podman inspect rustor`; no basta con que responda `/healthz`. |
 | Se alcanzó el límite de reinicios | Corregir la causa y ejecutar `systemctl --user reset-failed rustor.service` antes de arrancarlo. |
+
+Si se instaló la versión inicial de la unidad, editar su copia en `${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd/rustor.container` y reemplazar **toda** la línea `Tmpfs=` por:
+
+```ini
+Tmpfs=/work:rw,nosuid,nodev,noexec,size=128m,mode=0700,U
+```
+
+Así se sustituyen tanto `uid=10001` como `gid=10001`. Conservar la etiqueta de `Image=` y los puertos configurados. Después:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user reset-failed rustor.service
+systemctl --user restart rustor.service
+systemctl --user status rustor.service --no-pager
+podman exec rustor /bin/sh -ec 'stat -c "%u:%g %a" /work; test -w /work'
+```
+
+La última comprobación debe mostrar `10001:10001 700` y terminar sin error. No hace falta reconstruir la imagen para esta corrección. Que `--dryrun` acepte el Quadlet solo valida la generación de systemd: no sustituye el arranque real ni la comprobación de montajes y permisos.
 
 Para revisar solamente la definición de Rustor sin arrancar contenedores:
 
@@ -144,4 +163,4 @@ La ruta del generador puede variar según la distribución. Ese comando muestra 
 
 La guía anterior usa Quadlet rootless. Si administras los contenedores desde `/etc/containers/systemd/`, instalar allí `rustor.container`, cambiar `WantedBy=default.target` por `WantedBy=multi-user.target` y utilizar `sudo systemctl` sin `--user`. En ese caso, imagen e inspecciones pertenecen al almacenamiento de `sudo podman`, los logs se consultan con `sudo journalctl -u rustor.service` y no se necesita linger. `User=10001` y `Group=10001` permanecen en la sección `[Container]`: indican el usuario del proceso dentro del contenedor.
 
-Referencia: [manual de Quadlet 4.9](https://docs.podman.io/en/v4.9.0/markdown/podman-systemd.unit.5.html) y [límites de Podman 4.9](https://docs.podman.io/en/v4.9.0/markdown/podman-run.1.html).
+Referencia: [manual de Quadlet 4.9](https://docs.podman.io/en/v4.9.0/markdown/podman-systemd.unit.5.html), [montajes y límites de Podman 4.9](https://docs.podman.io/en/v4.9.0/markdown/podman-run.1.html#mount-type-type-type-specific-option) y [conversión de U a UID/GID en tmpfs](https://github.com/containers/podman/blob/v4.9.0/libpod/container_internal_common.go#L334-L338).
